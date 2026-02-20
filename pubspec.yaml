@@ -1,25 +1,29 @@
-name: app_teste
-description: "A new Flutter project."
-
+name: medilog
+description: App de medições com câmera – TCC ADS
 publish_to: 'none'
-
-
 version: 1.0.0+1
 
 environment:
-  sdk: ^3.9.2
+  sdk: '>=3.3.0 <4.0.0'
 
 dependencies:
   flutter:
     sdk: flutter
-  cupertino_icons: ^1.0.8
-  flutter_bloc: ^9.1.1
+
+  # ── UI / Animações ──────────────────────────────────────
+  flutter_animate: ^4.5.0     # Animações declarativas (.fadeIn, .slideY)
+  shimmer: ^3.0.0             # Skeleton loading
+
+  # ── Fontes ─────────────────────────────────────────────
+  google_fonts: ^6.2.1        # DM Sans + DM Serif Display sem baixar arquivos
+
+  # ── Ícones ─────────────────────────────────────────────
+  cupertino_icons: ^1.0.6
 
 dev_dependencies:
   flutter_test:
     sdk: flutter
-  flutter_lints: ^5.0.0
-
+  flutter_lints: ^4.0.0
 
 flutter:
   uses-material-design: true
