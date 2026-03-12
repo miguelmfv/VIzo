@@ -1,5 +1,5 @@
-name: medilog
-description: App de medições com câmera – TCC ADS
+name: face_app
+description: App de reconhecimento facial — TCC ADS
 publish_to: 'none'
 version: 1.0.0+1
 
@@ -10,15 +10,22 @@ dependencies:
   flutter:
     sdk: flutter
 
-  # ── UI / Animações ──────────────────────────────────────
-  flutter_animate: ^4.5.0     # Animações declarativas (.fadeIn, .slideY)
-  shimmer: ^3.0.0             # Skeleton loading
+  #animacoes
+  flutter_animate: ^4.5.0
+  shimmer: ^3.0.0
 
-  # ── Fontes ─────────────────────────────────────────────
-  google_fonts: ^6.2.1        # DM Sans + DM Serif Display sem baixar arquivos
-
-  # ── Ícones ─────────────────────────────────────────────
+  google_fonts: ^6.2.1
   cupertino_icons: ^1.0.6
+  camera: ^0.10.5+9
+  flutter_riverpod: ^2.4.9
+  go_router: ^13.2.0
+  permission_handler: ^11.3.0
+
+  # Futuramente: detecção facial com ML
+  # google_ml_kit: ^0.16.3
+
+  # Futuramente: upload de imagens para API Django
+  # dio: ^5.4.0
 
 dev_dependencies:
   flutter_test:

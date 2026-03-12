@@ -1,5 +1,6 @@
 // lib/main.dart
 
+import 'package:face_app/core/navigation/main_scaffold.dart';
 import 'package:flutter/material.dart';
 import 'shared/themes/app_theme.dart';
 import 'features/home/home_screen.dart';
@@ -17,7 +18,7 @@ class MediLogApp extends StatelessWidget {
       title: 'MediLog',
       debugShowCheckedModeBanner: false,
       theme: AppTheme.dark,
-      home: const HomeScreen(),
+      home: const MainScaffold(),
     );
   }
 }

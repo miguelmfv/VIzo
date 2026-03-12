@@ -1,10 +1,19 @@
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
+import '../../features/camera/camera_page.dart';
+import '../../features/home/home_screen.dart';
 import '../../shared/themes/app_theme.dart';
 import 'package:google_fonts/google_fonts.dart';
 
 class AppNavigationBar extends StatelessWidget {
-  const AppNavigationBar();
+  final int currentIndex;
+  final void Function(int) onTap;
+
+  const AppNavigationBar({
+    super.key,
+    required this.currentIndex,
+    required this.onTap
+  });
 
   @override
   Widget build(BuildContext context) {
@@ -21,12 +30,14 @@ class AppNavigationBar extends StatelessWidget {
             NavItem(
               icon: Icons.home_rounded,
               label: 'Início',
-              isActive: true,
-              ontap: () {}
+              isActive: currentIndex == 0,
+              ontap: () => onTap(0),
             ),
 
             GestureDetector(
-              onTap: () {},
+              onTap: () => Navigator.of(context).push(
+                MaterialPageRoute(builder: (_) => const CameraPage())
+              ),
               child: Container(
                 width: 54,
                 height: 54,
@@ -34,13 +45,13 @@ class AppNavigationBar extends StatelessWidget {
                 decoration: BoxDecoration(
                   borderRadius: BorderRadius.circular(18),
                   gradient: const LinearGradient(
-                    colors: [AppColors.accentDark, AppColors.warning, AppColors.surface],
-                    begin: AlignmentGeometry.bottomLeft,
-                    end: AlignmentGeometry.centerRight
+                    colors: [AppColors.accentDark, AppColors.accent, AppColors.purple],
+                    begin: Alignment.bottomLeft,
+                    end: Alignment.centerRight
                   ),
                   boxShadow: [
                     BoxShadow(
-                      color: AppColors.accent.withOpacity(0.3),
+                      color: AppColors.textPrimary.withOpacity(0.3),
                       blurRadius: 16,
                       offset: const Offset(0, 4),
                     ),
@@ -57,8 +68,8 @@ class AppNavigationBar extends StatelessWidget {
             NavItem(
                 icon: Icons.person_outline_rounded,
                 label: 'Perfil',
-                isActive: false,
-                ontap: () {}
+                isActive: currentIndex == 1,
+                ontap: () => onTap(1),
             ),
         ],
       ),

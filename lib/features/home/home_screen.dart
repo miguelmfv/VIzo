@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_animate/flutter_animate.dart';
 import 'package:google_fonts/google_fonts.dart';
-import 'package:medilog/shared/widgets/app_navigation_bar.dart';
+import 'package:face_app/shared/widgets/app_navigation_bar.dart';
 import '../../shared/themes/app_theme.dart';
 import 'widgets/measurement_card.dart';
 
@@ -141,10 +141,7 @@ class HomeScreen extends StatelessWidget {
             const SliverToBoxAdapter(child: SizedBox(height: 16)),
           ],
         ),
-      ),
-
-      // ── Bottom Navigation Bar ─────────────────────────────
-      bottomNavigationBar: const AppNavigationBar(),
+      )
     );
   }
 }
