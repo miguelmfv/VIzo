@@ -1,14 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:camera/camera.dart';
 
-/// CameraViewModel — Camada de ViewModel (MVVM)
-///
-/// Responsável por gerenciar o estado da câmera,
-/// abstraindo a lógica de negócio da UI.
-///
-/// Estende ChangeNotifier para integrar com ListenableBuilder / Provider.
 class CameraViewModel extends ChangeNotifier {
-  CameraController? _cameraController; // Descomente com pacote camera
+  CameraController? _cameraController;
   List<CameraDescription> _cameras = [];
 
   bool _isCameraReady = false;
@@ -43,13 +37,11 @@ class CameraViewModel extends ChangeNotifier {
       debugPrint('Erro ao inicializar câmera: $e');
     }
 
-    // Simulação para o esboço:
     await Future.delayed(const Duration(milliseconds: 500));
     _isCameraReady = true;
     notifyListeners();
   }
 
-  // ─── Capturar foto ───────────────────────────────────────
   Future<String?> capturePhoto() async {
     if (_isCapturing || !_isCameraReady) return null;
 
@@ -63,6 +55,7 @@ class CameraViewModel extends ChangeNotifier {
       // Simulação:
       await Future.delayed(const Duration(milliseconds: 300));
       return '/simulado/path/imagem.jpg';
+
     } catch (e) {
       debugPrint('Erro ao capturar foto: $e');
       return null;
@@ -72,7 +65,6 @@ class CameraViewModel extends ChangeNotifier {
     }
   }
 
-  // ─── Trocar câmera ───────────────────────────────────────
   Future<void> flipCamera() async {
     _isCameraReady = false;
     _isFrontCamera = !_isFrontCamera;
@@ -82,7 +74,6 @@ class CameraViewModel extends ChangeNotifier {
     await initCamera();
   }
 
-  // ─── Toggle Flash ────────────────────────────────────────
   Future<void> toggleFlash() async {
     _isFlashOn = !_isFlashOn;
     await _cameraController?.setFlashMode(
@@ -92,7 +83,6 @@ class CameraViewModel extends ChangeNotifier {
     notifyListeners();
   }
 
-  // ─── Liberar recursos ────────────────────────────────────
   void disposeCamera() {
     _cameraController?.dispose();
     _cameraController = null;
