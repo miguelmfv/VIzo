@@ -2,7 +2,7 @@ import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import '../../features/camera/camera_page.dart';
 import '../../features/home/home_screen.dart';
-import '../../shared/themes/app_theme.dart';
+import '../themes/app_theme.dart';
 import 'package:google_fonts/google_fonts.dart';
 
 class AppNavigationBar extends StatelessWidget {
