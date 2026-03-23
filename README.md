@@ -15,3 +15,18 @@ A forma como isso será implemtada é através da análise de uma foto tirada do
 *Front-end*: Dart + Flutter
 
 *Back-end + Infra*: Django Rest / todo
+
+
+### Como rodar:
+
+##### Backend:
+
+``` bash
+docker build -t backend-image:1.0 .
+
+```
+
+``` bash
+docker run -it --name >NOME DO CONTAINER< -p 8000:8000 backend-image:1.0
+
+```
