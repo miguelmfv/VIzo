@@ -3,20 +3,30 @@ services:
     image: mysql:8.0
     restart: always
     environment:
-      MYSQL_DATABASE: seu_banco
-      MYSQL_ROOT_PASSWORD: ${DB_ROOT_PASSWORD}
-      MYSQL_USER: ${DB_USER}
-      MYSQL_PASSWORD: ${DB_PASSWORD}
+      MYSQL_DATABASE: vizo_db
+      MYSQL_ROOT_PASSWORD: vizoDBAdmin2026
+      MYSQL_USER: vizo_user_db
+      MYSQL_PASSWORD: vizoDBuser2026
     ports:
       - "3306:3306"
     volumes:
       - mysql_data:/var/lib/mysql
-      - ./db/init:/docker-entrypoint-initdb.d   # roda scripts .sql na primeira subida
+      - ./db/init:/docker-entrypoint-initdb.d
     networks:
-      - app_network
+      - vizo_network
+  backend:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+    ports:
+      - "8000:8000"
+    depends_on:
+      - db
+    networks:
+      - vizo_network
 
 volumes:
   mysql_data:
 
 networks:
-  app_network:
+  vizo_network:
