@@ -3,20 +3,42 @@ services:
     image: mysql:8.0
     restart: always
     environment:
-      MYSQL_DATABASE: seu_banco
-      MYSQL_ROOT_PASSWORD: ${DB_ROOT_PASSWORD}
-      MYSQL_USER: ${DB_USER}
-      MYSQL_PASSWORD: ${DB_PASSWORD}
+      MYSQL_DATABASE: vizo_db
+      MYSQL_ROOT_PASSWORD: vizoDBAdmin2026
+      MYSQL_USER: vizo_user_db
+      MYSQL_PASSWORD: vizoDBuser2026
     ports:
       - "3306:3306"
     volumes:
       - mysql_data:/var/lib/mysql
-      - ./db/init:/docker-entrypoint-initdb.d   # roda scripts .sql na primeira subida
+      - ./db/init:/docker-entrypoint-initdb.d
     networks:
-      - app_network
+      - vizo_network
+    healthcheck:
+      test: [ "CMD", "mysqladmin", "ping", "-h", "localhost", "-u", "root", "-p$$MYSQL_ROOT_PASSWORD" ]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+  backend:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+    ports:
+      - "8000:8000"
+    volumes:
+      - ./backend:/usr/src/app
+    depends_on:
+      db:
+        condition: service_healthy    # <- só sobe o backend quando o MySQL responder
+    environment:
+      DJANGO_ADMIN_USERNAME: admin
+      DJANGO_ADMIN_EMAIL: admin@vizo.local
+      DJANGO_ADMIN_PASSWORD: admin
+    networks:
+      - vizo_network
 
 volumes:
   mysql_data:
 
 networks:
-  app_network:
+  vizo_network:
