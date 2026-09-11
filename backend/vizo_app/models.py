@@ -1,6 +1,6 @@
 import uuid
+from os import name
 
-from django.contrib.auth.models import User
 from django.db import models
 
 # Create your models here.
@@ -14,15 +14,23 @@ class Measurement(models.Model):
 
 class Format(models.Model):
     name = models.CharField(max_length=120)
-    pass
+
+    def __str__(self):
+        return self.name
+
+    class Meta:
+        ordering = ['id', 'name']
 
 
 class EyeglassFrame(models.Model):
     name = models.CharField(max_length=120)
     format = models.ForeignKey(Format, on_delete=models.CASCADE)
+    brige = models.PositiveIntegerField(null=True)
+    horizontal = models.PositiveIntegerField(null=True)
+    vertical = models.PositiveIntegerField(null=True)
 
-    # colocar medidas da armação
-    pass
+    def __str__(self):
+        return self.name
 
 
 class Recommendation(models.Model):
