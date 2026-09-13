@@ -17,22 +17,24 @@ from django.contrib.auth import get_user_model
 
 User = get_user_model()
 
-username = os.getenv("DJANGO_ADMIN_USERNAME", "admin")
-email = os.getenv("DJANGO_ADMIN_EMAIL", "admin@vizo.local")
+email = os.getenv("DJANGO_ADMIN_USERNAME", "admin@vizo.local")
+first_name = os.getenv("DJANGO_ADMIN_FIRST_NAME", )
+last_name = os.getenv("DJANGO_ADMIN_LAST_NAME", )
 password = os.getenv("DJANGO_ADMIN_PASSWORD")
 
 if not password:
     print("DJANGO_ADMIN_PASSWORD não configurada.")
 else:
-    if not User.objects.filter(username=username).exists():
+    if not User.objects.filter(email=email).exists():
         User.objects.create_superuser(
-            username=username,
             email=email,
+            first_name=first_name,
+            last_name=last_name,
             password=password
         )
-        print(f"Superusuário '{username}' criado.")
+        print(f"Superusuário '{first_name}' criado.")
     else:
-        print(f"Superusuário '{username}' já existe.")
+        print(f"Superusuário '{first_name}' já existe.")
 PY
 
 echo "Iniciando servidor Django..."

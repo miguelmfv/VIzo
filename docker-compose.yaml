@@ -31,8 +31,9 @@ services:
       db:
         condition: service_healthy    # <- só sobe o backend quando o MySQL responder
     environment:
-      DJANGO_ADMIN_USERNAME: admin
-      DJANGO_ADMIN_EMAIL: admin@vizo.local
+      DJANGO_ADMIN_USERNAME: admin@vizo.local
+      DJANGO_ADMIN_FIRST_NAME: admin
+      DJANGO_ADMIN_LAST_NAME: admin
       DJANGO_ADMIN_PASSWORD: admin
     networks:
       - vizo_network
