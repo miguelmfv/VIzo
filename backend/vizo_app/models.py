@@ -1,12 +1,20 @@
 import uuid
-from os import name
 
 from django.db import models
+
+from django.conf import settings
+
 
 # Create your models here.
 
 class Measurement(models.Model):
-    # user ID vinculado
+
+    user = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.CASCADE,
+        related_name='measurements',
+    )
+
     # dados coletados do Mobile
         # necessário mapear o que será utilizado do ML KIT
     pass
@@ -25,9 +33,9 @@ class Format(models.Model):
 class EyeglassFrame(models.Model):
     name = models.CharField(max_length=120)
     format = models.ForeignKey(Format, on_delete=models.CASCADE)
-    brige = models.PositiveIntegerField(null=True)
-    horizontal = models.PositiveIntegerField(null=True)
-    vertical = models.PositiveIntegerField(null=True)
+    bridge = models.PositiveIntegerField(null=True, blank=True)
+    horizontal = models.PositiveIntegerField(null=True, blank=True)
+    vertical = models.PositiveIntegerField(null=True, blank=True)
 
     def __str__(self):
         return self.name

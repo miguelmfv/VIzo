@@ -17,7 +17,9 @@ Including another URLconf
 from django.contrib import admin
 from django.urls import path, include
 from rest_framework.routers import DefaultRouter
+from rest_framework_simplejwt.views import TokenRefreshView
 
+from user.serializers.customTokenSerializer import CustomTokenObtainPairView
 from user.viewsets.userViewset import UserViewset
 
 router = DefaultRouter()
@@ -27,4 +29,6 @@ router.register('user', UserViewset, basename='user')
 urlpatterns = [
     path('admin/', admin.site.urls),
     path('api/v1/', include(router.urls)),
+    path('token/', CustomTokenObtainPairView.as_view(), name='token_obtain_pair'),
+    path('token/refresh/', TokenRefreshView.as_view(), name='token_refresh'),
 ]
