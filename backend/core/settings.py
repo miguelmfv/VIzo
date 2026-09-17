@@ -34,6 +34,7 @@ ALLOWED_HOSTS = [
     '192.168.18.197',
 ]
 
+RECOMMENDATION_SERVICE_TOKEN = '9fb844e6-e7f2-4acb-8a11-b66b46986a92'
 
 # Application definition
 
