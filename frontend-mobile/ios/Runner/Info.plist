@@ -46,6 +46,6 @@
 	<key>UIApplicationSupportsIndirectInputEvents</key>
 	<true/>
 	<key>NSCameraUsageDescription</key>
-	<string>Precisamos da câmera para reconhecimento facial</string>
+    <string>O Vizo usa a câmera para analisar o formato do seu rosto. As imagens ficam apenas no seu dispositivo.</string>
 </dict>
 </plist>
