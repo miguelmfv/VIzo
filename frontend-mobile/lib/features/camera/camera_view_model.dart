@@ -5,6 +5,9 @@ import 'package:camera/camera.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 
+import '../face_analysis/face_analysis_result.dart';
+import '../face_analysis/face_detection_service.dart';
+
 /// Evento de aviso emitido pelo ViewModel para a UI exibir (SnackBar).
 class CameraMessage {
   final String text;
@@ -49,6 +52,18 @@ class CameraViewModel extends ChangeNotifier with WidgetsBindingObserver {
   bool get isFrontCamera => _isFrontCamera;
   String? get errorMessage => _errorMessage;
   Stream<CameraMessage> get messages => _messages.stream;
+
+  /// Chama o Serviço de Detecção Facial
+  final FaceDetectionService _faceService;
+
+  CameraViewModel({FaceDetectionService? faceService})
+      : _faceService = faceService ?? FaceDetectionService();
+
+  bool _isAnalyzing = false;
+  bool get isAnalyzing => _isAnalyzing;
+
+  FaceAnalysisResult? _lastResult;
+  FaceAnalysisResult? get lastResult => _lastResult;
 
   // ─── Utilitários: log e avisos ───────────────────────────
 
@@ -105,6 +120,19 @@ class CameraViewModel extends ChangeNotifier with WidgetsBindingObserver {
         return 'O acesso à câmera está restrito neste aparelho.';
       default:
         return 'Erro de câmera (${e.code}).';
+    }
+  }
+
+  Future<FaceAnalysisResult?> analyzePhoto(String path) async {
+    _isAnalyzing = true;
+    _lastResult = null;
+    notifyListeners();
+    try {
+      _lastResult = await _faceService.analyze(path);
+      return _lastResult;
+    } finally {
+      _isAnalyzing = false;
+      notifyListeners();
     }
   }
 
@@ -396,6 +424,7 @@ class CameraViewModel extends ChangeNotifier with WidgetsBindingObserver {
   @override
   void dispose() {
     _disposed = true;
+    _faceService.dispose();
     if (_observing) WidgetsBinding.instance.removeObserver(this);
 
     final controller = _cameraController;
