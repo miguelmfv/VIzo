@@ -26,6 +26,11 @@ dependencies:
 
   # Futuramente: detecção facial com ML
   google_mlkit_face_detection: ^0.14.0
+  dio: ^5.11.1
+  shared_preferences: ^2.5.6
+  device_info_plus: ^13.3.0
+  package_info_plus: ^10.2.2
+  uuid: ^4.6.0
 
   # Futuramente: ‘upload’ de imagens para API Django
   # dio: ^5.4.0

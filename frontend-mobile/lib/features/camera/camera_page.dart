@@ -1,3 +1,5 @@
+import 'dart:io';
+
 import 'package:face_app/features/camera/widgets/camera_header.dart';
 import 'package:face_app/features/camera/widgets/camera_preview_area.dart';
 import 'package:flutter/material.dart';
@@ -95,23 +97,36 @@ class _CameraPageState extends State<CameraPage>
 
   Future<void> _handleCapture() async {
     HapticFeedback.mediumImpact();
-
     final path = await _viewModel.capturePhoto();
+
     if (path == null || !mounted) {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(content: Text('Erro ao capturar foto.')),
       );
     }
+
     if (!mounted) return;
 
     try {
       final result = await _viewModel.analyzePhoto(path!);
       if (!mounted || result == null) return;
       SnackBar(content: Text('Rosto analisado em ${result.processingTime.inMilliseconds} ms'));
+
+      final response = await _viewModel.submitLastResult();
+      if (!mounted) return;
+
+      if (response == null) {
+        return;
+      }
+
+      // TODO: navegar para a tela de resultado usando `response`.
+
     } on FaceAnalysisException catch (e) {
       if (!mounted) return;
-      SnackBar(content: Text(e.failure.userMessage)); // mensagem amigável; detalhes técnicos já foram pro log
+      SnackBar(content: Text(e.failure.userMessage));
     }
+
+    File(path!).delete();
 
     ScaffoldMessenger.of(context).showSnackBar(
       const SnackBar(content: Text('Foto capturada com sucesso!')),

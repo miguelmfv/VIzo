@@ -1,5 +1,11 @@
 import 'dart:developer' as developer;
+import 'dart:io';
+import 'dart:math';
+import 'dart:ui';
 
+import 'package:flutter/painting.dart' show decodeImageFromList;
+
+import 'package:face_app/features/face_analysis/face_geometry.dart';
 import 'package:flutter/foundation.dart';
 import 'package:google_mlkit_face_detection/google_mlkit_face_detection.dart';
 
@@ -15,17 +21,18 @@ class FaceDetectionService {
           performanceMode: FaceDetectorMode.accurate, // foto estática: priorize precisão
           enableContours: true,       // oval do rosto (36 pontos) -> métricas
           enableLandmarks: true,      // olhos, nariz, boca, orelhas
-          enableClassification: false, // sorriso / olhos abertos
-          minFaceSize: 0.25,          // ignora rostos < 25% da largura da imagem
+          enableClassification: true, // sorriso / olhos abertos
+          minFaceSize: 0.35,          // ignora rostos < 25% da largura da imagem
+          enableTracking: true,
         ),
       );
 
   final FaceDetector _detector;
 
   // Limites de pose (graus). Ajuste conforme os testes.
-  static const double maxYaw = 12;
-  static const double maxPitch = 12;
-  static const double maxRoll = 10;
+  static const double maxYaw = 25;
+  static const double maxPitch = 25;
+  static const double maxRoll = 25;
 
   static const _logName = 'FaceAnalysis';
 
@@ -98,6 +105,8 @@ class FaceDetectionService {
         leftEyeOpenProbability: face.leftEyeOpenProbability,
         rightEyeOpenProbability: face.rightEyeOpenProbability,
       ),
+      geometry: _buildGeometry(face, oval),
+      imageSize: await _readImageSize(imagePath),
       processingTime: stopwatch.elapsed,
     );
   }
@@ -109,10 +118,39 @@ class FaceDetectionService {
   void _logRawFace(Face face) {
     _log('boundingBox: ${face.boundingBox}');
     _log('ângulos  X(pitch)=${face.headEulerAngleX}  Y(yaw)=${face.headEulerAngleY}  Z(roll)=${face.headEulerAngleZ}');
-    //_log('sorriso=${face.smilingProbability}  olhoEsq=${face.leftEyeOpenProbability}  olhoDir=${face.rightEyeOpenProbability}');
+    _log('sorriso=${face.smilingProbability}  olhoEsq=${face.leftEyeOpenProbability}  olhoDir=${face.rightEyeOpenProbability}');
     face.landmarks.forEach((type, lm) => _log('landmark ${type.name}: ${lm?.position}'));
     face.contours.forEach((type, c) => _log('contorno ${type.name}: ${c?.points.length ?? 0} pontos'));
+
+    _log('headEulerAngleX: ${face.headEulerAngleX}');
+    _log('headEulerAngleY: ${face.headEulerAngleY}');
+    _log('headEulerAnglez: ${face.headEulerAngleZ}');
+    _log('trakingID: ${face.trackingId}');
   }
 
   void _log(String message) => developer.log(message, name: _logName);
+
+  FaceGeometry _buildGeometry(Face face, List<Point<int>> oval) {
+    final contourns = <String, List<Point<int>>>{};
+    face.contours.forEach((type, contour) {
+     if (type == FaceContourType.face || contour == null) return;
+     contourns[type.name] = contour.points;
+    });
+
+    final landmarks = <String, Point<int>>{
+      for (final e in face.landmarks.entries)
+        if (e.value != null) e.key.name: e.value!.position,
+    };
+
+    return FaceGeometry(faceOval: oval, contours: contourns, landmarks: landmarks);
+  }
+
+  Future<Size> _readImageSize(String imagePath) async {
+    final image = await decodeImageFromList(await File(imagePath).readAsBytes());
+
+    final size = Size(image.width.toDouble(), image.height.toDouble());
+    image.dispose();
+
+    return size;
+  }
 }

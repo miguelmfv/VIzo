@@ -22,7 +22,6 @@ class FaceMetrics {
 
   /// Contrato PROVISÓRIO com a API Django: ajuste os nomes quando definir os endpoints.
   Map<String, dynamic> toJson() => {
-    'schema_version': 1,
     'height_to_width_ratio': _r(heightToWidthRatio),
     'forehead_to_face_width_ratio': _r(foreheadToFaceWidthRatio),
     'jaw_to_face_width_ratio': _r(jawToFaceWidthRatio),

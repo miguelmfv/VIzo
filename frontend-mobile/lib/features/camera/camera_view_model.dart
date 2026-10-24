@@ -2,11 +2,19 @@ import 'dart:async';
 import 'dart:io';
 
 import 'package:camera/camera.dart';
+import 'package:face_app/core/di/app_dependencies.dart';
+import 'package:face_app/core/network/api_exception.dart';
+import 'package:face_app/features/face_analysis/face_analysis_exception.dart';
+import 'package:face_app/features/measurements/capture_session_tracker.dart';
+import 'package:face_app/features/measurements/measurement_repository.dart';
+import 'package:face_app/features/measurements/measurement_response.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
+import 'package:uuid/uuid.dart';
 
 import '../face_analysis/face_analysis_result.dart';
 import '../face_analysis/face_detection_service.dart';
+import '../measurements/capture_payload.dart';
 
 /// Evento de aviso emitido pelo ViewModel para a UI exibir (SnackBar).
 class CameraMessage {
@@ -22,6 +30,10 @@ class CameraViewModel extends ChangeNotifier with WidgetsBindingObserver {
   CameraController? _cameraController;
   List<CameraDescription> _cameras = [];
 
+  final MeasurementsRepository _repository =
+    AppDependencies.instance.measurementsRepository;
+  final CaptureSessionTracker _tracker = CaptureSessionTracker();
+
   bool _isCameraReady = false;
   bool _isCapturing = false;
   bool _isFlashOn = false;
@@ -35,8 +47,6 @@ class CameraViewModel extends ChangeNotifier with WidgetsBindingObserver {
   Future<void>? _releasing;
   String? _lastCameraError;
 
-  /// Mensagem de erro "persistente": a UI pode mostrar um botão de
-  /// "Tentar novamente" (chamando initCamera) enquanto ela não for nula.
   String? _errorMessage;
 
   /// Avisos pontuais (foto capturada, falhas, permissões...).
@@ -52,6 +62,19 @@ class CameraViewModel extends ChangeNotifier with WidgetsBindingObserver {
   bool get isFrontCamera => _isFrontCamera;
   String? get errorMessage => _errorMessage;
   Stream<CameraMessage> get messages => _messages.stream;
+
+  String? _clientCaptureId;
+  DateTime? _capturedAt;
+
+  bool _isSubmitting = false;
+  bool get isSubmitting => _isSubmitting;
+
+  MeasurementResponse? _response;
+  MeasurementResponse? get response =>_response;
+
+  ApiException? _submitError;
+  ApiException? get submitError => _submitError;
+
 
   /// Chama o Serviço de Detecção Facial
   final FaceDetectionService _faceService;
@@ -75,12 +98,15 @@ class CameraViewModel extends ChangeNotifier with WidgetsBindingObserver {
         Object? exception,
         StackTrace? stack,
       }) {
+
     if (!kDebugMode) return;
     final level = isError ? 'ERRO' : 'INFO';
     debugPrint('$_tag[$level] $message');
+
     if (exception != null) {
       debugPrint('$_tag[$level] Exceção: $exception');
     }
+
     if (stack != null) {
       debugPrintStack(stackTrace: stack, label: _tag, maxFrames: 5);
     }
@@ -88,6 +114,7 @@ class CameraViewModel extends ChangeNotifier with WidgetsBindingObserver {
 
   void _emit(String text, {bool isError = false}) {
     if (_disposed || _messages.isClosed) return;
+
     _messages.add(CameraMessage(text, isError: isError));
   }
 
@@ -102,8 +129,10 @@ class CameraViewModel extends ChangeNotifier with WidgetsBindingObserver {
         Object? exception,
         StackTrace? stack,
       }) {
+
     _log(logMessage ?? userMessage,
         isError: true, exception: exception, stack: stack);
+
     _errorMessage = userMessage;
     _cameraController = null;
     _isCameraReady = false;
@@ -114,22 +143,36 @@ class CameraViewModel extends ChangeNotifier with WidgetsBindingObserver {
     switch (e.code) {
       case 'CameraAccessDenied':
         return 'Permissão de câmera negada.';
+
       case 'CameraAccessDeniedWithoutPrompt':
         return 'Permissão negada. Habilite a câmera nos Ajustes do aparelho.';
+
       case 'CameraAccessRestricted':
         return 'O acesso à câmera está restrito neste aparelho.';
+
       default:
         return 'Erro de câmera (${e.code}).';
     }
   }
 
   Future<FaceAnalysisResult?> analyzePhoto(String path) async {
+    _tracker.markAttempt();
     _isAnalyzing = true;
     _lastResult = null;
+    _response = null;
+    _submitError = null;
     notifyListeners();
+
     try {
       _lastResult = await _faceService.analyze(path);
+      _clientCaptureId = const Uuid().v4();
+      _capturedAt = DateTime.now();
       return _lastResult;
+
+    } on FaceAnalysisException catch (e) {
+      _tracker.recordFailure(e.failure);
+      rethrow;
+
     } finally {
       _isAnalyzing = false;
       notifyListeners();
@@ -148,6 +191,7 @@ class CameraViewModel extends ChangeNotifier with WidgetsBindingObserver {
     for (final camera in candidates) {
       if (camera.lensType == CameraLensType.wide) return camera;
     }
+
     return candidates.first;
   }
 
@@ -209,16 +253,23 @@ class CameraViewModel extends ChangeNotifier with WidgetsBindingObserver {
       _isFlashOn = false;
       _isCameraReady = true;
 
+      _tracker.markCameraReady();
+
       final size = controller.value.previewSize;
+
       _log('Câmera pronta: ${description.lensDirection.name}, '
           'preview ${size?.width.toInt()}x${size?.height.toInt()}');
+
     } on CameraException catch (e, s) {
+
       await _disposeQuietly(controller);
+
       _fail(
         _messageForCameraException(e),
         logMessage: 'Falha ao iniciar câmera: ${e.code} - ${e.description}',
         stack: s,
       );
+
     } catch (e, s) {
       await _disposeQuietly(controller);
       _fail(
@@ -226,6 +277,7 @@ class CameraViewModel extends ChangeNotifier with WidgetsBindingObserver {
         exception: e,
         stack: s,
       );
+
     } finally {
       _isInitializing = false;
       _notify();
@@ -435,5 +487,35 @@ class CameraViewModel extends ChangeNotifier with WidgetsBindingObserver {
 
     unawaited(_messages.close());
     super.dispose();
+  }
+
+  Future<MeasurementResponse?> submitLastResult() async {
+    final result = _lastResult;
+    final id = _clientCaptureId;
+    final at = _capturedAt;
+    if (result == null || id == null || at == null || _isSubmitting) return null;
+
+    _isSubmitting = true;
+    _submitError = null;
+    notifyListeners();
+    try {
+      final payload = CapturePayload(
+        clientCaptureId: id,
+        capturedAt: at,
+        app: await AppDependencies.instance.metadataProvider.load(),
+        session: _tracker.snapshot(),
+        lens: _isFrontCamera ? 'front' : 'back',
+        flashEnabled: _isFlashOn,
+        result: result,
+      );
+      _response = await _repository.submit(payload);
+      return _response;
+    } on ApiException catch (e) {
+      _submitError = e;
+      return null;
+    } finally {
+      _isSubmitting = false;
+      notifyListeners();
+    }
   }
 }

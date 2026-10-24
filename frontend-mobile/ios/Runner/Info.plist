@@ -47,5 +47,6 @@
 	<true/>
 	<key>NSCameraUsageDescription</key>
     <string>O Vizo usa a câmera para analisar o formato do seu rosto. As imagens ficam apenas no seu dispositivo.</string>
+    <key>NSAllowsLocalNetworking</key>
 </dict>
 </plist>
