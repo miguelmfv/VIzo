@@ -54,7 +54,7 @@ class _FaceGuideOverlayState extends State<FaceGuideOverlay>
             animation: _pulseAnimation,
             builder: (context, _) {
               return CustomPaint(
-                size: const Size(160, 210),
+                size: const Size(230, 310),
                 painter: _FaceOvalPainter(
                   opacity: _pulseAnimation.value,
                 ),
