@@ -1,7 +1,7 @@
 services:
   db:
     image: mysql:8.0
-    restart: always
+    restart: on-failure
     environment:
       MYSQL_DATABASE: vizo_db
       MYSQL_ROOT_PASSWORD: vizoDBAdmin2026
