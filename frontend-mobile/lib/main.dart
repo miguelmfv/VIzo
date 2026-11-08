@@ -3,8 +3,6 @@
 import 'package:face_app/core/navigation/main_scaffold.dart';
 import 'package:flutter/material.dart';
 import 'shared/themes/app_theme.dart';
-import 'features/home/home_screen.dart';
-import 'camera_test_foda.dart';
 
 void main() {
   WidgetsFlutterBinding.ensureInitialized();

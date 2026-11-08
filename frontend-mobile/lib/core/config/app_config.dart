@@ -3,7 +3,7 @@ class AppConfig {
 
   // Utiliza o --dart-define=API_BASE_URL=valor da api
   static const String apiBaseUrl =
-      String.fromEnvironment('API_BASE_URL', defaultValue: 'http://10.0.2.2:8000');
+      String.fromEnvironment('API_BASE_URL', defaultValue: 'http://192.168.18.197:8000');
 
   // Utiliza o --dart-define=USE_FAKE_API=true
   static const bool useFakeApi = bool.fromEnvironment('USE_FAKE_API'); // utilizar quando não tem Backend

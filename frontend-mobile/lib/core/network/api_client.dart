@@ -24,7 +24,10 @@ class ApiClient {
       InterceptorsWrapper(
         onRequest: (options, handler) async {
           final token = await tokenProvider?.call();
-          if (token != null) options.headers['Authorization'] = 'Bearer $token';
+          if (token != null) {
+            options.headers['Authorization'] = 'Bearer $token';
+          }
+
           _log('→ ${options.method} ${options.uri}');
           handler.next(options);
         },
@@ -35,6 +38,7 @@ class ApiClient {
         onError: (error, handler) {
           _log('✗ ${error.type.name} ${error.requestOptions.uri} '
               'status=${error.response?.statusCode} body=${error.response?.data}');
+
           handler.next(error);
         },
       ),
@@ -50,6 +54,28 @@ class ApiClient {
       }) async {
     try {
       final response = await _dio.post<Map<String, dynamic>>(path, data: body);
+      final data = response.data;
+      if (data == null) {
+        throw const ApiException(ApiFailure.unknown, details: 'Resposta vazia');
+      }
+      return data;
+    } on DioException catch (e) {
+      throw _map(e);
+    }
+  }
+
+  /// GET genérico. Retorna `dynamic` porque o backend pode responder com
+  /// uma lista direta (ex.: listagem de measurements) ou um mapa (ex.:
+  /// paginação DRF no formato `{count, results: [...]}`).
+  Future<dynamic> get(
+      String path, {
+        Map<String, dynamic>? queryParameters,
+      }) async {
+    try {
+      final response = await _dio.get<dynamic>(
+        path,
+        queryParameters: queryParameters,
+      );
       final data = response.data;
       if (data == null) {
         throw const ApiException(ApiFailure.unknown, details: 'Resposta vazia');

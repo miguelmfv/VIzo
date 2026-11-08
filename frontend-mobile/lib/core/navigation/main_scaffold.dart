@@ -1,8 +1,10 @@
 import 'package:face_app/shared/widgets/app_navigation_bar.dart';
 import 'package:flutter/material.dart';
 
+import '../../data/repository/measurement_repository.dart';
 import '../../features/home/home_screen.dart';
 import '../../shared/themes/app_theme.dart';
+import '../network/api_client.dart';
 
 
 class MainScaffold extends StatefulWidget {
@@ -17,9 +19,9 @@ class _MainScaffoldState extends State<MainScaffold> {
   int _currentIndex = 0;
 
   // lista de telas — ordem importa, tem que bater com o índice
-  static const _screens = [
-    HomeScreen(),
-    Scaffold(body: Center(child: Text('Em breve'))),
+  static final _screens = [
+    HomeScreen(repository: ApiMeasurementRepository(apiClient: ApiClient())),
+    const Scaffold(body: Center(child: Text('Em breve'))),
   ];
 
   void _onTabTapped(int index) {

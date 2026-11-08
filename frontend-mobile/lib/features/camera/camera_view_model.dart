@@ -4,9 +4,10 @@ import 'dart:io';
 import 'package:camera/camera.dart';
 import 'package:face_app/core/di/app_dependencies.dart';
 import 'package:face_app/core/network/api_exception.dart';
+import 'package:face_app/data/models/measurement_detail.dart';
 import 'package:face_app/features/face_analysis/face_analysis_exception.dart';
 import 'package:face_app/features/measurements/capture_session_tracker.dart';
-import 'package:face_app/features/measurements/measurement_repository.dart';
+import 'package:face_app/data/repository/measurement_repository.dart';
 import 'package:face_app/features/measurements/measurement_response.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
@@ -30,7 +31,7 @@ class CameraViewModel extends ChangeNotifier with WidgetsBindingObserver {
   CameraController? _cameraController;
   List<CameraDescription> _cameras = [];
 
-  final MeasurementsRepository _repository =
+  final MeasurementRepository _repository =
     AppDependencies.instance.measurementsRepository;
   final CaptureSessionTracker _tracker = CaptureSessionTracker();
 
@@ -69,8 +70,8 @@ class CameraViewModel extends ChangeNotifier with WidgetsBindingObserver {
   bool _isSubmitting = false;
   bool get isSubmitting => _isSubmitting;
 
-  MeasurementResponse? _response;
-  MeasurementResponse? get response =>_response;
+  MeasurementDetail? _response;
+  MeasurementDetail? get response =>_response;
 
   ApiException? _submitError;
   ApiException? get submitError => _submitError;
@@ -489,7 +490,7 @@ class CameraViewModel extends ChangeNotifier with WidgetsBindingObserver {
     super.dispose();
   }
 
-  Future<MeasurementResponse?> submitLastResult() async {
+  Future<MeasurementDetail?> submitLastResult() async {
     final result = _lastResult;
     final id = _clientCaptureId;
     final at = _capturedAt;
@@ -508,7 +509,7 @@ class CameraViewModel extends ChangeNotifier with WidgetsBindingObserver {
         flashEnabled: _isFlashOn,
         result: result,
       );
-      _response = await _repository.submit(payload);
+      _response = await _repository.createMeasurement(payload);
       return _response;
     } on ApiException catch (e) {
       _submitError = e;
