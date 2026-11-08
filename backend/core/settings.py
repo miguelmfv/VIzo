@@ -12,6 +12,12 @@ https://docs.djangoproject.com/en/6.0/ref/settings/
 
 from pathlib import Path
 from datetime import timedelta
+import os
+from dotenv import load_dotenv
+
+BASE_DIR = Path(__file__).resolve().parent.parent
+ENV_FILE = BASE_DIR / '.env'
+load_dotenv(dotenv_path=ENV_FILE)
 
 
 # Build paths inside the project like this: BASE_DIR / 'subdir'.
@@ -65,8 +71,8 @@ REST_FRAMEWORK = {
 }
 
 SIMPLE_JWT = {
-    'ACCESS_TOKEN_LIFETIME': timedelta(minutes=15),
-    'REFRESH_TOKEN_LIFETIME': timedelta(days=7),
+    'ACCESS_TOKEN_LIFETIME': timedelta(days=30),
+    'REFRESH_TOKEN_LIFETIME': timedelta(days=90),
     'ROTATE_REFRESH_TOKENS': True,
 }
 
@@ -108,12 +114,20 @@ WSGI_APPLICATION = 'core.wsgi.application'
 DATABASES = {
     'default': {
         'ENGINE': 'django.db.backends.mysql',
-        'NAME': 'vizo_db',
-        'USER': 'vizo_user_db',
-        'PASSWORD': 'vizoDBuser2026',
-        'HOST': 'db',
-        'PORT': '3306',
-    }
+        'NAME': os.getenv('DB_NAME'),
+        'USER': os.getenv('DB_USER'),
+        'PASSWORD': os.getenv('DB_PASSWORD'),
+        'HOST': os.getenv('DB_HOST'),
+        'PORT': os.getenv('DB_PORT')
+    }#,
+    #'rodar_pc': {
+    #    'ENGINE': 'django.db.backends.mysql',
+    #    'NAME': os.getenv('DB_NAME'),
+    #    'USER': os.getenv('DB_USER'),
+    #    'PASSWORD': os.getenv('DB_PASSWORD'),
+    #    'HOST': os.getenv('DB_INTERNO_HOST'),
+    #    'PORT': os.getenv('DB_INTERNO_PORT')
+    #}
 }
 
 
