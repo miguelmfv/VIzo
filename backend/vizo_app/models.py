@@ -6,9 +6,6 @@ from django.db import models
 from django.conf import settings
 from django.utils import timezone
 
-
-# Create your models here.
-
 class Measurement(models.Model):
 
     user = models.ForeignKey(
@@ -91,8 +88,8 @@ class EyeglassFrame(models.Model):
 class Recommendation(models.Model):
     recommendation_uuid = models.UUIDField(default=uuid.uuid4, editable=False, unique=True)
     created_at = models.DateTimeField(auto_now_add=True)
-    measurement = models.ForeignKey(Measurement, on_delete=models.CASCADE)
-    recommended_format = models.ForeignKey(Format, on_delete=models.CASCADE)
+    measurement = models.ForeignKey(Measurement, on_delete=models.CASCADE) #medição
+    recommended_format = models.ForeignKey(Format, on_delete=models.CASCADE) #formato de armação recomendado
     recommended_frames = models.ManyToManyField(EyeglassFrame, through='frames')
 
     def __str__(self):

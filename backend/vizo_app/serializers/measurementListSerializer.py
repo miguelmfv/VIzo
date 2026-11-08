@@ -9,7 +9,7 @@ class MeasurementListSerializer(serializers.ModelSerializer):
     class Meta:
         model = Measurement
         fields = [
-            "id",
+            "client_capture_id",
             "user_name",
             "captured_at",
         ]

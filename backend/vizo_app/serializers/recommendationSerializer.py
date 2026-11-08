@@ -3,6 +3,7 @@ from rest_framework import serializers
 from vizo_app.models import Recommendation, EyeglassFrame
 from vizo_app.serializers.formatSerializer import FormatSerializer
 from vizo_app.serializers.eyeglassFrameSerializer import EyeglassFrameSerializer
+from vizo_app.serializers.measurementSerializer import MeasurementSerializer
 
 
 class RecommendationSerializer(serializers.ModelSerializer):
@@ -11,6 +12,7 @@ class RecommendationSerializer(serializers.ModelSerializer):
 
     recommended_format = FormatSerializer(read_only=True)
     recommended_frames = EyeglassFrameSerializer(many=True, read_only=True)
+    measurement = MeasurementSerializer(read_only=True)
 
     class Meta:
         model = Recommendation
@@ -18,7 +20,6 @@ class RecommendationSerializer(serializers.ModelSerializer):
             'id', 'recommendation_uuid', 'measurement',
             'recommended_format', 'recommended_frames',
         ]
-        read_only_fields = fields
 
 
 class RecommendationCreateSerializer(serializers.ModelSerializer):

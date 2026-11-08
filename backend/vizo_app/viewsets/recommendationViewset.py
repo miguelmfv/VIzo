@@ -20,14 +20,14 @@ class RecommendationViewSet(
             'recommended_format', 'measurement'
         ).prefetch_related('recommended_frames')
 
-        user = self.request.user
-        if not user.is_authenticated or user.is_staff:
-            return queryset
+        #user = self.request.user
+        #if not user.is_authenticated or user.is_staff:
+        #    return queryset
 
         # Não-staff só enxerga o que é seu. Isso faz um retrieve de uuid
         # alheio cair em 404 (via get_object_or_404 do DRF), não 403 —
         # evita confirmar pra quem pergunta se aquela uuid existe.
-        return queryset.filter(measurement__user=user)
+        return queryset.filter() #  measurement__user=user
 
     def get_serializer_class(self):
         if self.action == 'create':

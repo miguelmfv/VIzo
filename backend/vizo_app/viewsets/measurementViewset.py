@@ -1,7 +1,10 @@
 import uuid
 
+from django.core.serializers import get_serializer
 from rest_framework import viewsets, permissions, status
 from rest_framework.response import Response
+from rest_framework.permissions import AllowAny
+
 
 from user.permissions import IsOwner
 from vizo_app.models import Measurement
@@ -11,34 +14,42 @@ from vizo_app.serializers.measurementListSerializer import MeasurementListSerial
 
 class MeasurementViewSet(viewsets.ModelViewSet):
 
-    permission_classes = [
-        permissions.IsAuthenticated,
-        IsOwner,
-    ]
+    #permission_classes = [
+    #    permissions.IsAuthenticated,
+    #    IsOwner,
+    #]
+
+    authentication_classes = []
+    permission_classes = [AllowAny]
 
     http_method_names = ["get", "post", "delete", "head", "options"]
 
     def get_serializer_class(self):
-        if self.action == "list":
+        uuid_param = self.request.query_params.get("uuid")
+
+        if not uuid_param:
             return MeasurementListSerializer
         return MeasurementSerializer
 
     def get_queryset(self):
         queryset = (
             Measurement.objects
-            .filter(user=self.request.user)
+            #.filter(user=self.request.user)
             .select_related("user")
             .order_by("-captured_at")
         )
 
+        uuid_param = self.request.query_params.get("uuid")
+
+        print(self.request.query_params)
         # Pesquisa por uuid: GET /measurement/?uuid=<uuid>
-        if self.action == "list":
-            uuid_param = self.request.query_params.get("uuid")
-            if uuid_param:
-                try:
-                    queryset = queryset.filter(id=uuid.UUID(uuid_param))
-                except ValueError:
-                    return queryset.none()
+        if uuid_param:
+            try:
+                queryset = queryset.filter(
+                    client_capture_id=uuid.UUID(uuid_param)
+                )
+            except ValueError:
+                return queryset.none()
 
         return queryset
 
