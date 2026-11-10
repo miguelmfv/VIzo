@@ -28,7 +28,7 @@ services:
     volumes:
       - ./backend:/usr/src/app
     env_file:
-      - .env
+      - ./backend/.env
     depends_on:
       db:
         condition: service_healthy    # <- só sobe o backend quando o MySQL responder

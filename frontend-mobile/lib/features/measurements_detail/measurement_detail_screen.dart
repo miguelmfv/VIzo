@@ -1,20 +1,23 @@
-// lib/features/measurement_detail/measurement_detail_screen.dart
+// lib/features/measurements_detail/measurement_detail_screen.dart
 
 import 'package:flutter/material.dart';
+
 import '../../data/models/measurement_detail.dart';
+import '../../data/repository/measurement_repository.dart';
 import '../../shared/themes/app_theme.dart';
 import '../../shared/widgets/app_navigation_bar.dart';
-import '../../data/repository/measurement_repository.dart';
 import 'measurement_detail_view_model.dart';
 import 'widgets/face_landmarks_sketch.dart';
 
 class MeasurementDetailScreen extends StatefulWidget {
-  final String measurementId;
+  /// `client_capture_id` da medição — o mesmo UUID que o app gerou na
+  /// captura e que o backend usa como chave de busca.
+  final String clientCaptureId;
   final MeasurementRepository repository;
 
   const MeasurementDetailScreen({
     super.key,
-    required this.measurementId,
+    required this.clientCaptureId,
     required this.repository,
   });
 
@@ -31,7 +34,7 @@ class _MeasurementDetailScreenState extends State<MeasurementDetailScreen> {
     super.initState();
     _viewModel = MeasurementDetailViewModel(
       repository: widget.repository,
-      measurementId: widget.measurementId,
+      clientCaptureId: widget.clientCaptureId,
     )..load();
   }
 
@@ -40,6 +43,8 @@ class _MeasurementDetailScreenState extends State<MeasurementDetailScreen> {
     _viewModel.dispose();
     super.dispose();
   }
+
+  void _backToRoot() => Navigator.of(context).popUntil((r) => r.isFirst);
 
   @override
   Widget build(BuildContext context) {
@@ -60,7 +65,10 @@ class _MeasurementDetailScreenState extends State<MeasurementDetailScreen> {
       ),
       bottomNavigationBar: AppNavigationBar(
         currentIndex: 0,
-        onTap: (_) => Navigator.of(context).popUntil((r) => r.isFirst),
+        onTap: (_) => _backToRoot(),
+        // A câmera é aberta pela MainScaffold, que é quem recarrega o
+        // histórico depois do envio. Daqui, voltamos para ela.
+        onCapture: _backToRoot,
       ),
     );
   }
@@ -137,7 +145,8 @@ class _ErrorState extends StatelessWidget {
               textAlign: TextAlign.center,
               style: Theme.of(context).textTheme.bodyMedium),
           const SizedBox(height: 16),
-          FilledButton(onPressed: onRetry, child: const Text('Tentar novamente')),
+          FilledButton(
+              onPressed: onRetry, child: const Text('Tentar novamente')),
         ],
       ),
     );
@@ -170,23 +179,29 @@ class _LoadedContent extends StatelessWidget {
 String _formatCapturedAt(DateTime dateTime) {
   String twoDigits(int n) => n.toString().padLeft(2, '0');
 
-  final day = twoDigits(dateTime.day);
-  final month = twoDigits(dateTime.month);
-  final year = dateTime.year.toString();
-  final hour = twoDigits(dateTime.hour);
-  final minute = twoDigits(dateTime.minute);
+  final local = dateTime.toLocal();
+  final day = twoDigits(local.day);
+  final month = twoDigits(local.month);
+  final year = local.year.toString();
+  final hour = twoDigits(local.hour);
+  final minute = twoDigits(local.minute);
 
   return '$day/$month/$year $hour:$minute';
 }
 
 class _PhotoCard extends StatelessWidget {
-  final MeasurementDetail measurement;
+  final Measurement measurement;
 
   const _PhotoCard({required this.measurement});
 
   @override
   Widget build(BuildContext context) {
     final formattedTime = _formatCapturedAt(measurement.capturedAt);
+    final pointCount = FaceLandmarksSketch.countPoints(
+      measurement.contours,
+      measurement.landmarks,
+    );
+    final contourCount = measurement.contours.length;
 
     return Container(
       padding: const EdgeInsets.all(16),
@@ -198,8 +213,11 @@ class _PhotoCard extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text(measurement.username,
-              style: Theme.of(context).textTheme.titleLarge),
+          // O payload da medição não traz o nome do titular (o
+          // MeasurementSerializer não tem campo de usuário), então o título
+          // é a própria captura. O nome aparece na listagem, que usa o
+          // MeasurementListSerializer e tem `user_name`.
+          Text('Captura', style: Theme.of(context).textTheme.titleLarge),
           const SizedBox(height: 2),
           Text(formattedTime, style: Theme.of(context).textTheme.labelSmall),
           const SizedBox(height: 14),
@@ -209,8 +227,21 @@ class _PhotoCard extends StatelessWidget {
               borderRadius: BorderRadius.circular(14),
               border: Border.all(color: AppColors.border),
             ),
-            padding: const EdgeInsets.all(12)//,
-            //child: FaceLandmarksSketch(landmarks: measurement.landmarks),
+            padding: const EdgeInsets.all(12),
+            // Nenhuma imagem é guardada nem enviada (é o princípio central
+            // do projeto), então o que a tela mostra são os pontos da
+            // própria medição, plotados num plano 2D.
+            child: FaceLandmarksSketch(
+              contours: measurement.contours,
+              landmarks: measurement.landmarks,
+            ),
+          ),
+          const SizedBox(height: 10),
+          Center(
+            child: Text(
+              '$pointCount pontos · $contourCount contornos',
+              style: Theme.of(context).textTheme.labelSmall,
+            ),
           ),
         ],
       ),
@@ -221,11 +252,16 @@ class _PhotoCard extends StatelessWidget {
 class _ResultCard extends StatelessWidget {
   final MeasurementDetailViewModel viewModel;
 
+  /// O backend ainda não gera recomendação — não existe serviço de decisão,
+  /// e `POST /recommendation/` só é acessível ao serviço interno. Os dois
+  /// campos ficam visíveis com placeholder, por decisão do autor do TCC, em
+  /// vez de serem removidos da tela.
+  static const String _semRecomendacao = 'ainda não calculado';
+
   const _ResultCard({required this.viewModel});
 
   @override
   Widget build(BuildContext context) {
-    final measurement = viewModel.measurement!;
     return Container(
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
@@ -236,11 +272,14 @@ class _ResultCard extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          _ResultLine(label: 'Formato do rosto:', value: measurement.username),
+          const _ResultLine(
+            label: 'Formato do rosto:',
+            value: _semRecomendacao,
+          ),
           const SizedBox(height: 10),
-          _ResultLine(
+          const _ResultLine(
             label: 'Formato da armação recomendada:',
-            value: measurement.username,
+            value: _semRecomendacao,
           ),
           const SizedBox(height: 14),
           GestureDetector(
@@ -269,7 +308,7 @@ class _ResultCard extends StatelessWidget {
           AnimatedSwitcher(
             duration: const Duration(milliseconds: 200),
             child: viewModel.isExpanded
-                ? _FullDetailsSection(viewModel: viewModel)
+                ? _MetricsSection(metrics: viewModel.extraMetrics)
                 : const SizedBox.shrink(),
           ),
         ],
@@ -305,41 +344,22 @@ class _ResultLine extends StatelessWidget {
   }
 }
 
-class _FullDetailsSection extends StatelessWidget {
-  final MeasurementDetailViewModel viewModel;
+/// Seção "mostrar mais": as métricas da própria medição.
+///
+/// Substitui a antiga `_FullDetailsSection`, que lia
+/// `viewModel.isLoadingFullDetails`, `fullDetailsError` e `fullDetails` —
+/// uma API que o ViewModel não tem mais (ele foi reescrito para trazer tudo
+/// numa chamada só) e que por isso nem compilava. Não havia como salvar
+/// aquela seção: ela mostrava "probabilidades por formato", que dependem do
+/// serviço de recomendação, que não existe.
+class _MetricsSection extends StatelessWidget {
+  final Map<String, dynamic> metrics;
 
-  const _FullDetailsSection({required this.viewModel});
+  const _MetricsSection({required this.metrics});
 
   @override
   Widget build(BuildContext context) {
-    if (viewModel.isLoadingFullDetails) {
-      return const Padding(
-        padding: EdgeInsets.symmetric(vertical: 16),
-        child: Center(
-          child: SizedBox(
-            width: 22,
-            height: 22,
-            child: CircularProgressIndicator(
-              color: AppColors.accent,
-              strokeWidth: 2.4,
-            ),
-          ),
-        ),
-      );
-    }
-
-    if (viewModel.fullDetailsError != null) {
-      return Padding(
-        padding: const EdgeInsets.only(top: 12),
-        child: Text(
-          viewModel.fullDetailsError!,
-          style: const TextStyle(color: AppColors.error, fontSize: 12),
-        ),
-      );
-    }
-
-    final details = viewModel.fullDetails;
-    if (details == null) return const SizedBox.shrink();
+    if (metrics.isEmpty) return const SizedBox.shrink();
 
     return Padding(
       padding: const EdgeInsets.only(top: 14),
@@ -348,39 +368,30 @@ class _FullDetailsSection extends StatelessWidget {
         children: [
           const Divider(),
           const SizedBox(height: 6),
-          Text('Probabilidades por formato',
-              style: Theme.of(context).textTheme.titleMedium),
-          const SizedBox(height: 8),
-          ...details.shapeProbabilities.entries.map(
-                (e) => Padding(
-              padding: const EdgeInsets.symmetric(vertical: 2),
-              child: Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                children: [
-                  Text(e.key, style: Theme.of(context).textTheme.bodyMedium),
-                  Text('${(e.value * 100).toStringAsFixed(0)}%',
-                      style: const TextStyle(
-                        color: AppColors.textPrimary,
-                        fontFamily: 'DMSans',
-                        fontWeight: FontWeight.w500,
-                      )),
-                ],
-              ),
-            ),
-          ),
-          const SizedBox(height: 14),
           Text('Métricas extraídas',
               style: Theme.of(context).textTheme.titleMedium),
           const SizedBox(height: 8),
-          ...details.rawMetrics.entries.map(
-                (e) => Padding(
-              padding: const EdgeInsets.symmetric(vertical: 2),
+          ...metrics.entries.map(
+            (e) => Padding(
+              padding: const EdgeInsets.symmetric(vertical: 3),
               child: Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text(e.key, style: Theme.of(context).textTheme.bodyMedium),
-                  Text('${e.value}',
-                      style: const TextStyle(color: AppColors.textPrimary)),
+                  Expanded(
+                    child: Text(
+                      e.key,
+                      style: Theme.of(context).textTheme.bodyMedium,
+                    ),
+                  ),
+                  const SizedBox(width: 12),
+                  Text(
+                    _formatValue(e.value),
+                    style: const TextStyle(
+                      color: AppColors.textPrimary,
+                      fontFamily: 'DMSans',
+                      fontWeight: FontWeight.w500,
+                    ),
+                  ),
                 ],
               ),
             ),
@@ -388,5 +399,12 @@ class _FullDetailsSection extends StatelessWidget {
         ],
       ),
     );
+  }
+
+  /// As razões já vêm com 4 casas do app; pose e expressão vêm com precisão
+  /// plena e ficariam ilegíveis na tela.
+  static String _formatValue(dynamic value) {
+    if (value is double) return value.toStringAsFixed(4);
+    return '$value';
   }
 }

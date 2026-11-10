@@ -2,9 +2,18 @@
 //
 // Contrato entre o ViewModel e a origem dos dados (API Django).
 //
-// A consulta de detalhe (getMeasurementDetail) já traz tudo que a tela
-// precisa — incluindo as métricas usadas na seção "mostrar mais" — então
-// não existe mais uma chamada separada de "full details".
+// Cada método espelha um serializer do backend, e isso é deliberado — foi
+// justamente a divergência entre model e serializer que mantinha este arquivo
+// sem funcionar:
+//
+//   createMeasurement     -> POST /api/v1/measurement/     (MeasurementSerializer)
+//   getMeasurements       -> GET  /api/v1/measurement/     (MeasurementListSerializer)
+//   getMeasurementDetail  -> GET  /api/v1/measurement/?uuid=...  (MeasurementSerializer)
+//
+// O model `MeasurementDetail` descreve uma RECOMMENDATION e NÃO é usado aqui:
+// nenhum dos três endpoints devolve `recommendation_uuid` /
+// `recommended_format`. Ele continua no projeto, intacto, para quando o
+// serviço de recomendação existir.
 
 import 'package:face_app/features/measurements/capture_payload.dart';
 
@@ -12,33 +21,58 @@ import '../../core/network/api_client.dart';
 import '../../core/network/api_endpoints.dart';
 import '../../core/network/api_exception.dart';
 import '../models/measurement_detail.dart';
+import '../models/measurement_summary.dart';
 
 abstract class MeasurementRepository {
-  Future<List<MeasurementDetail>> getMeasurements();
-  Future<MeasurementDetail> getMeasurementDetail(String measurementId);
-  Future<MeasurementDetail> createMeasurement(CapturePayload payload);
+  /// Histórico do titular autenticado (resumo: id, nome, data).
+  Future<List<MeasurementSummary>> getMeasurements();
+
+  /// Medição completa, buscada pelo `client_capture_id`.
+  Future<Measurement> getMeasurementDetail(String clientCaptureId);
+
+  /// Envia a captura.
+  ///
+  /// Decisão D-2: o app trata apenas sucesso/erro e IGNORA o corpo da
+  /// resposta, então o retorno é `Future<void>`. Sucesso = o future
+  /// completa; falha = lança [ApiException], com a mensagem de usuário já
+  /// pronta em `ApiFailure.userMessage`.
+  ///
+  /// 201 (captura nova) e 200 (reenvio do mesmo `client_capture_id`, que o
+  /// backend resolve por `get_or_create`) são AMBOS sucesso — e, como o Dio
+  /// só lança em status de erro, os dois caem naturalmente no mesmo caminho,
+  /// sem precisar comparar código de status.
+  Future<void> createMeasurement(CapturePayload payload);
 }
 
 /// Implementação real, usando o `ApiClient` já configurado (Dio + baseUrl
-/// via AppConfig, interceptors de log/erro).
+/// via AppConfig, interceptors de log/erro, Bearer via SessionManager).
 class ApiMeasurementRepository implements MeasurementRepository {
   final ApiClient apiClient;
 
   ApiMeasurementRepository({required this.apiClient});
 
   @override
-  Future<List<MeasurementDetail>> getMeasurements() async {
+  Future<List<MeasurementSummary>> getMeasurements() async {
     final data = await apiClient.get(ApiEndpoints.receberMeasurements);
     final rawList = _extractList(data);
     return rawList
-        .map((e) => MeasurementDetail.fromJson(e as Map<String, dynamic>))
+        .map((e) => MeasurementSummary.fromJson(e as Map<String, dynamic>))
         .toList();
   }
 
   @override
-  Future<MeasurementDetail> getMeasurementDetail(String measurementId) async {
-    final data =
-    await apiClient.get(ApiEndpoints.receberMeasurement(measurementId));
+  Future<Measurement> getMeasurementDetail(String clientCaptureId) async {
+    // O uuid vai em `queryParameters`, não concatenado na string do path.
+    // A versão anterior montava `?uuid=$uuid/` na mão — com a barra DENTRO
+    // do valor — e o backend respondia sempre vazio, porque
+    // `uuid.UUID("<uuid>/")` levanta ValueError e o viewset cai em
+    // `queryset.none()`. Deixar o Dio montar e escapar a querystring remove
+    // a classe de bug, não só este caso.
+    final data = await apiClient.get(
+      ApiEndpoints.receberMeasurements,
+      queryParameters: {ApiEndpoints.filtroUuid: clientCaptureId},
+    );
+
     final rawList = _extractList(data);
     if (rawList.isEmpty) {
       throw const ApiException(
@@ -46,12 +80,24 @@ class ApiMeasurementRepository implements MeasurementRepository {
         details: 'Medição não encontrada.',
       );
     }
-    return MeasurementDetail.fromJson(rawList.first as Map<String, dynamic>);
+    return Measurement.fromJson(rawList.first as Map<String, dynamic>);
+  }
+
+  @override
+  Future<void> createMeasurement(CapturePayload payload) async {
+    // `apiClient.post` já traduz DioException em ApiException com
+    // ApiFailure semântico (timeout, noConnection, unauthorized,
+    // validation, server). Nada de tratamento de erro paralelo aqui: o
+    // erro sobe como está e o ViewModel decide o que mostrar.
+    await apiClient.post(
+      ApiEndpoints.enviarMeasurement,
+      body: payload.toJson(),
+    );
   }
 
   /// Normaliza a resposta do backend: pode vir como lista direta (`[...]`)
   /// ou paginada no formato DRF (`{count, next, previous, results: [...]}`),
-  /// que é o formato que o endpoint de recomendações usa hoje.
+  /// que é o formato em uso hoje (`LimitOffsetPagination`, `PAGE_SIZE = 100`).
   List<dynamic> _extractList(dynamic data) {
     if (data is List) return data;
     if (data is Map<String, dynamic> && data['results'] is List) {
@@ -59,20 +105,21 @@ class ApiMeasurementRepository implements MeasurementRepository {
     }
     return const [];
   }
-
-  @override
-  Future<MeasurementDetail> createMeasurement(CapturePayload payload) {
-    throw UnimplementedError();
-  }
 }
 
-/// Dados fake pra testar a tela sem depender do backend.
+/// Dados fake pra testar as telas sem depender do backend
+/// (`--dart-define=USE_FAKE_API=true`).
 class MockMeasurementRepository implements MeasurementRepository {
-  MeasurementDetail _buildFake(String id) {
+  /// Capturas "enviadas" nesta execução, para que o envio tenha efeito
+  /// visível no histórico e o fluxo completo possa ser demonstrado sem
+  /// backend. Some quando o app fecha — é mock, não banco.
+  final List<MeasurementSummary> _sent = [];
+
+  Measurement _buildFake(String clientCaptureId) {
     final now = DateTime.now();
-    final measurement = Measurement(
-      id: int.tryParse(id) ?? 2,
-      clientCaptureId: '94fa4826-52fa-47be-965c-9a7baba63827',
+    return Measurement(
+      id: 2,
+      clientCaptureId: clientCaptureId,
       sessionId: '23774ead-b1cf-410f-8c38-1098bda7c44b',
       schemaVersion: 2,
       capturedAt: now.subtract(const Duration(minutes: 12)),
@@ -83,50 +130,209 @@ class MockMeasurementRepository implements MeasurementRepository {
       smilingProbability: 0.007,
       leftEyeOpenProbability: 0.994,
       rightEyeOpenProbability: 0.994,
-      heightToWidthRatio: 1.3017,
-      foreheadToFaceWidthRatio: 0.9447,
-      jawToFaceWidthRatio: 0.7703,
-      faceWidthToEyeDistanceRatio: 2.09,
+      // Razões DERIVADAS dos pontos abaixo, pelo mesmo algoritmo de
+      // FaceMetricsCalculator (largura e altura pelo bbox do contorno
+      // facial; testa a 20% e mandíbula a 80% da altura, por intersecção de
+      // reta horizontal com as arestas; distância entre olhos pelos
+      // landmarks leftEye/rightEye). Largura 379, altura 462, olhos 174.
+      //
+      // SE OS PONTOS MUDAREM, ESTES QUATRO NUMEROS TÊM DE SER RECALCULADOS:
+      // antes eles eram os do payload sintético e contradiziam o desenho na
+      // própria tela, porque "mostrar mais" lista as métricas logo abaixo
+      // do gráfico que elas deveriam descrever.
+      heightToWidthRatio: 1.2190,
+      foreheadToFaceWidthRatio: 0.9617,
+      jawToFaceWidthRatio: 0.7363,
+      faceWidthToEyeDistanceRatio: 2.1780,
+      // Pontos da FORMA MÉDIA dos 313 rostos reais do dataset do TCC,
+      // de contexto/desenvolvimento/dados/forma-media-313-rostos.json
+      // (gerado por dados/gerar_forma_media.py, quadro 480x640).
+      //
+      // Antes isto vinha de backend/exemplos/payload_measurement_v2.json,
+      // cujo contorno facial é SINTÉTICO: 0,45% de desvio de uma elipse
+      // perfeita. Com aquele dado o app desenhava um oval perfeito mesmo
+      // com o renderizador já corrigido — que é justamente a reclamação
+      // que esta rodada veio resolver.
+      //
+      // É um AGREGADO de 313 pessoas, não a geometria facial de ninguém:
+      // copiar o rosto de um indivíduo do dataset de pesquisa para dentro
+      // do código-fonte do app seria dado pessoal sem necessidade.
       landmarks: const {
-        'leftEye': FaceContourPoint(x: 189, y: 338),
-        'rightEye': FaceContourPoint(x: 300, y: 339),
-        'noseBase': FaceContourPoint(x: 246, y: 398),
+        'leftEye': FaceContourPoint(x: 153, y: 243),
+        'rightEye': FaceContourPoint(x: 327, y: 241),
+        'noseBase': FaceContourPoint(x: 241, y: 343),
+        'bottomMouth': FaceContourPoint(x: 242, y: 462),
+        'leftMouth': FaceContourPoint(x: 168, y: 424),
+        'rightMouth': FaceContourPoint(x: 317, y: 422),
+        'leftEar': FaceContourPoint(x: 52, y: 296),
+        'rightEar': FaceContourPoint(x: 430, y: 290),
+        'leftCheek': FaceContourPoint(x: 122, y: 357),
+        'rightCheek': FaceContourPoint(x: 361, y: 354),
       },
-      faceContour: const [
-        FaceContourPoint(x: 248, y: 236),
-        FaceContourPoint(x: 328, y: 259),
-        FaceContourPoint(x: 356, y: 326),
-        FaceContourPoint(x: 310, y: 501),
-        FaceContourPoint(x: 238, y: 538),
-        FaceContourPoint(x: 162, y: 497),
-        FaceContourPoint(x: 124, y: 373),
-        FaceContourPoint(x: 165, y: 252),
-      ],
-      faceShape: 'Diamante',
+      contours: const {
+        // face (36)
+        'face': [
+          FaceContourPoint(x: 238, y: 89), FaceContourPoint(x: 271, y: 90),
+          FaceContourPoint(x: 331, y: 98), FaceContourPoint(x: 371, y: 113),
+          FaceContourPoint(x: 399, y: 139), FaceContourPoint(x: 419, y: 170),
+          FaceContourPoint(x: 426, y: 204), FaceContourPoint(x: 429, y: 244),
+          FaceContourPoint(x: 429, y: 285), FaceContourPoint(x: 426, y: 327),
+          FaceContourPoint(x: 419, y: 369), FaceContourPoint(x: 405, y: 413),
+          FaceContourPoint(x: 386, y: 450), FaceContourPoint(x: 366, y: 477),
+          FaceContourPoint(x: 343, y: 503), FaceContourPoint(x: 322, y: 521),
+          FaceContourPoint(x: 299, y: 536), FaceContourPoint(x: 268, y: 547),
+          FaceContourPoint(x: 244, y: 551), FaceContourPoint(x: 219, y: 548),
+          FaceContourPoint(x: 187, y: 538), FaceContourPoint(x: 164, y: 523),
+          FaceContourPoint(x: 142, y: 505), FaceContourPoint(x: 118, y: 480),
+          FaceContourPoint(x: 96, y: 453), FaceContourPoint(x: 76, y: 415),
+          FaceContourPoint(x: 62, y: 372), FaceContourPoint(x: 54, y: 329),
+          FaceContourPoint(x: 51, y: 288), FaceContourPoint(x: 50, y: 247),
+          FaceContourPoint(x: 51, y: 207), FaceContourPoint(x: 59, y: 172),
+          FaceContourPoint(x: 78, y: 141), FaceContourPoint(x: 105, y: 115),
+          FaceContourPoint(x: 145, y: 99), FaceContourPoint(x: 204, y: 91),
+        ],
+        // leftEyebrowTop (5)
+        'leftEyebrowTop': [
+          FaceContourPoint(x: 80, y: 199), FaceContourPoint(x: 96, y: 184),
+          FaceContourPoint(x: 123, y: 176), FaceContourPoint(x: 158, y: 178),
+          FaceContourPoint(x: 197, y: 183),
+        ],
+        // leftEyebrowBottom (5)
+        'leftEyebrowBottom': [
+          FaceContourPoint(x: 90, y: 208), FaceContourPoint(x: 106, y: 197),
+          FaceContourPoint(x: 129, y: 192), FaceContourPoint(x: 161, y: 194),
+          FaceContourPoint(x: 203, y: 207),
+        ],
+        // rightEyebrowTop (5)
+        'rightEyebrowTop': [
+          FaceContourPoint(x: 398, y: 196), FaceContourPoint(x: 381, y: 181),
+          FaceContourPoint(x: 354, y: 174), FaceContourPoint(x: 320, y: 177),
+          FaceContourPoint(x: 280, y: 182),
+        ],
+        // rightEyebrowBottom (5)
+        'rightEyebrowBottom': [
+          FaceContourPoint(x: 388, y: 206), FaceContourPoint(x: 372, y: 194),
+          FaceContourPoint(x: 348, y: 190), FaceContourPoint(x: 316, y: 193),
+          FaceContourPoint(x: 275, y: 207),
+        ],
+        // leftEye (16)
+        'leftEye': [
+          FaceContourPoint(x: 113, y: 242), FaceContourPoint(x: 117, y: 240),
+          FaceContourPoint(x: 122, y: 237), FaceContourPoint(x: 131, y: 233),
+          FaceContourPoint(x: 146, y: 230), FaceContourPoint(x: 161, y: 231),
+          FaceContourPoint(x: 175, y: 236), FaceContourPoint(x: 185, y: 242),
+          FaceContourPoint(x: 190, y: 247), FaceContourPoint(x: 186, y: 248),
+          FaceContourPoint(x: 179, y: 250), FaceContourPoint(x: 166, y: 253),
+          FaceContourPoint(x: 152, y: 254), FaceContourPoint(x: 137, y: 252),
+          FaceContourPoint(x: 126, y: 250), FaceContourPoint(x: 119, y: 247),
+        ],
+        // rightEye (16)
+        'rightEye': [
+          FaceContourPoint(x: 289, y: 246), FaceContourPoint(x: 294, y: 242),
+          FaceContourPoint(x: 304, y: 235), FaceContourPoint(x: 318, y: 230),
+          FaceContourPoint(x: 333, y: 229), FaceContourPoint(x: 348, y: 231),
+          FaceContourPoint(x: 357, y: 235), FaceContourPoint(x: 363, y: 238),
+          FaceContourPoint(x: 367, y: 240), FaceContourPoint(x: 360, y: 245),
+          FaceContourPoint(x: 353, y: 248), FaceContourPoint(x: 343, y: 251),
+          FaceContourPoint(x: 328, y: 253), FaceContourPoint(x: 314, y: 251),
+          FaceContourPoint(x: 301, y: 249), FaceContourPoint(x: 293, y: 247),
+        ],
+        // noseBridge (2)
+        'noseBridge': [
+          FaceContourPoint(x: 239, y: 231), FaceContourPoint(x: 240, y: 358),
+        ],
+        // noseBottom (3)
+        'noseBottom': [
+          FaceContourPoint(x: 191, y: 364), FaceContourPoint(x: 241, y: 373),
+          FaceContourPoint(x: 290, y: 363),
+        ],
+        // upperLipTop (11)
+        'upperLipTop': [
+          FaceContourPoint(x: 165, y: 422), FaceContourPoint(x: 171, y: 417),
+          FaceContourPoint(x: 182, y: 414), FaceContourPoint(x: 196, y: 410),
+          FaceContourPoint(x: 219, y: 406), FaceContourPoint(x: 242, y: 410),
+          FaceContourPoint(x: 264, y: 406), FaceContourPoint(x: 287, y: 409),
+          FaceContourPoint(x: 302, y: 414), FaceContourPoint(x: 314, y: 416),
+          FaceContourPoint(x: 319, y: 421),
+        ],
+        // upperLipBottom (9)
+        'upperLipBottom': [
+          FaceContourPoint(x: 175, y: 421), FaceContourPoint(x: 195, y: 421),
+          FaceContourPoint(x: 209, y: 423), FaceContourPoint(x: 224, y: 424),
+          FaceContourPoint(x: 242, y: 426), FaceContourPoint(x: 260, y: 424),
+          FaceContourPoint(x: 275, y: 422), FaceContourPoint(x: 289, y: 421),
+          FaceContourPoint(x: 309, y: 420),
+        ],
+        // lowerLipTop (9)
+        'lowerLipTop': [
+          FaceContourPoint(x: 299, y: 425), FaceContourPoint(x: 290, y: 428),
+          FaceContourPoint(x: 277, y: 431), FaceContourPoint(x: 260, y: 433),
+          FaceContourPoint(x: 242, y: 434), FaceContourPoint(x: 224, y: 433),
+          FaceContourPoint(x: 208, y: 431), FaceContourPoint(x: 194, y: 428),
+          FaceContourPoint(x: 186, y: 426),
+        ],
+        // lowerLipBottom (9)
+        'lowerLipBottom': [
+          FaceContourPoint(x: 311, y: 430), FaceContourPoint(x: 299, y: 440),
+          FaceContourPoint(x: 284, y: 452), FaceContourPoint(x: 264, y: 459),
+          FaceContourPoint(x: 242, y: 461), FaceContourPoint(x: 221, y: 459),
+          FaceContourPoint(x: 201, y: 452), FaceContourPoint(x: 185, y: 441),
+          FaceContourPoint(x: 174, y: 431),
+        ],
+        // leftCheek (1)
+        'leftCheek': [
+          FaceContourPoint(x: 128, y: 355),
+        ],
+        // rightCheek (1)
+        'rightCheek': [
+          FaceContourPoint(x: 353, y: 354),
+        ],
+      },
     );
+  }
 
-    return MeasurementDetail(
-      id: measurement.id,
-      recommendationUuid: '381ecb7f-1e1a-4bbe-8f04-b382c444dcf6',
-      measurement: measurement,
-      recommendedFormat: const RecommendedFormat(id: 3, name: 'diamond'),
+  @override
+  Future<List<MeasurementSummary>> getMeasurements() async {
+    await Future.delayed(const Duration(milliseconds: 400));
+
+    final now = DateTime.now();
+    return [
+      ..._sent.reversed,
+      MeasurementSummary(
+        clientCaptureId: '94fa4826-52fa-47be-965c-9a7baba63827',
+        userName: 'Usuário Demo',
+        capturedAt: now.subtract(const Duration(minutes: 12)),
+      ),
+      MeasurementSummary(
+        clientCaptureId: 'c1b2a3d4-52fa-47be-965c-9a7baba63827',
+        userName: 'Usuário Demo',
+        capturedAt: now.subtract(const Duration(days: 1, hours: 3)),
+      ),
+    ];
+  }
+
+  @override
+  Future<Measurement> getMeasurementDetail(String clientCaptureId) async {
+    await Future.delayed(const Duration(milliseconds: 400));
+    return _buildFake(clientCaptureId);
+  }
+
+  @override
+  Future<void> createMeasurement(CapturePayload payload) async {
+    await Future.delayed(const Duration(milliseconds: 600));
+
+    // Idempotência imitada: reenviar o mesmo `client_capture_id` não
+    // duplica, igual ao `get_or_create` do backend.
+    final alreadySent =
+        _sent.any((m) => m.clientCaptureId == payload.clientCaptureId);
+    if (alreadySent) return;
+
+    _sent.add(
+      MeasurementSummary(
+        clientCaptureId: payload.clientCaptureId,
+        userName: 'Usuário Demo',
+        capturedAt: payload.capturedAt,
+      ),
     );
-  }
-
-  @override
-  Future<List<MeasurementDetail>> getMeasurements() async {
-    await Future.delayed(const Duration(milliseconds: 400));
-    return [_buildFake('1'), _buildFake('2')];
-  }
-
-  @override
-  Future<MeasurementDetail> getMeasurementDetail(String measurementId) async {
-    await Future.delayed(const Duration(milliseconds: 400));
-    return _buildFake(measurementId);
-  }
-
-  @override
-  Future<MeasurementDetail> createMeasurement(CapturePayload payload) {
-    throw UnimplementedError();
   }
 }

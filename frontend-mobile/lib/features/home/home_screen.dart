@@ -2,44 +2,30 @@ import 'package:flutter/material.dart';
 import 'package:flutter_animate/flutter_animate.dart';
 import 'package:google_fonts/google_fonts.dart';
 
-import '../../data/models/measurement_detail.dart';
+import '../../data/models/measurement_summary.dart';
 import '../../shared/constants/date_format.dart';
 import '../../shared/themes/app_theme.dart';
-import '../../data/repository/measurement_repository.dart';
 import '../measurements_detail/measurement_detail_screen.dart';
 import 'home_view_model.dart';
 import 'widgets/measurement_card.dart';
 
-class HomeScreen extends StatefulWidget {
-  final MeasurementRepository repository;
+/// Histórico de medições do titular autenticado.
+///
+/// Recebe o `HomeViewModel` de fora (da `MainScaffold`) em vez de criar o
+/// seu: é a `MainScaffold` que abre a câmera, portanto é ela que sabe quando
+/// o histórico precisa ser recarregado. Como o VM não é desta tela, ela
+/// também NÃO o descarta.
+class HomeScreen extends StatelessWidget {
+  final HomeViewModel viewModel;
 
-  const HomeScreen({super.key, required this.repository});
+  const HomeScreen({super.key, required this.viewModel});
 
-  @override
-  State<HomeScreen> createState() => _HomeScreenState();
-}
-
-class _HomeScreenState extends State<HomeScreen> {
-  late final HomeViewModel _viewModel;
-
-  @override
-  void initState() {
-    super.initState();
-    _viewModel = HomeViewModel(repository: widget.repository)..load();
-  }
-
-  @override
-  void dispose() {
-    _viewModel.dispose();
-    super.dispose();
-  }
-
-  void _openDetail(String measurementId) {
+  void _openDetail(BuildContext context, String clientCaptureId) {
     Navigator.of(context).push(
       MaterialPageRoute(
         builder: (_) => MeasurementDetailScreen(
-          measurementId: measurementId,
-          repository: widget.repository,
+          clientCaptureId: clientCaptureId,
+          repository: viewModel.repository,
         ),
       ),
     );
@@ -74,7 +60,8 @@ class _HomeScreenState extends State<HomeScreen> {
             ),
             const SizedBox(width: 10),
             Text(
-              'MediLog',
+              // Era 'MediLog', nome de uma versão anterior do app.
+              'Vizo',
               style: GoogleFonts.dmSerifDisplay(
                 fontSize: 22,
                 color: AppColors.accent,
@@ -82,25 +69,6 @@ class _HomeScreenState extends State<HomeScreen> {
             ),
           ],
         ),
-        actions: [
-          Padding(
-            padding: const EdgeInsets.only(right: 16),
-            child: Container(
-              width: 34,
-              height: 34,
-              decoration: BoxDecoration(
-                color: AppColors.card,
-                shape: BoxShape.circle,
-                border: Border.all(color: AppColors.border),
-              ),
-              child: const Icon(
-                Icons.person_outline_rounded,
-                size: 18,
-                color: AppColors.textMuted,
-              ),
-            ),
-          ),
-        ],
       ),
 
       // ── Body ─────────────────────────────────────────────
@@ -120,18 +88,18 @@ class _HomeScreenState extends State<HomeScreen> {
                   color: AppColors.textPrimary,
                 ),
               ).animate().fadeIn(duration: 400.ms).slideY(
-                begin: -0.1,
-                end: 0,
-                duration: 400.ms,
-                curve: Curves.easeOut,
-              ),
+                    begin: -0.1,
+                    end: 0,
+                    duration: 400.ms,
+                    curve: Curves.easeOut,
+                  ),
             ),
             Expanded(
               child: ListenableBuilder(
-                listenable: _viewModel,
+                listenable: viewModel,
                 builder: (context, _) => _HomeBody(
-                  viewModel: _viewModel,
-                  onTapMeasurement: _openDetail,
+                  viewModel: viewModel,
+                  onTapMeasurement: (id) => _openDetail(context, id),
                 ),
               ),
             ),
@@ -181,28 +149,41 @@ class _HomeBody extends StatelessWidget {
 
       case HomeStatus.loaded:
         if (viewModel.measurements.isEmpty) {
-          return Center(
-            child: Text(
-              'Nenhuma medição ainda.\nTire sua primeira foto para começar.',
-              textAlign: TextAlign.center,
-              style: Theme.of(context).textTheme.bodyMedium,
+          return RefreshIndicator(
+            onRefresh: viewModel.load,
+            child: ListView(
+              children: [
+                Padding(
+                  padding: const EdgeInsets.only(top: 80),
+                  child: Text(
+                    'Nenhuma medição ainda.\n'
+                    'Tire sua primeira foto para começar.',
+                    textAlign: TextAlign.center,
+                    style: Theme.of(context).textTheme.bodyMedium,
+                  ),
+                ),
+              ],
             ),
           );
         }
+
         return RefreshIndicator(
           onRefresh: viewModel.load,
           child: ListView.builder(
             padding: const EdgeInsets.only(bottom: 16),
             itemCount: viewModel.measurements.length,
             itemBuilder: (context, index) {
-              final MeasurementDetail m = viewModel.measurements[index];
+              final MeasurementSummary m = viewModel.measurements[index];
               return MeasurementCard(
-                name: m.,
-                //faceFormat: m.faceShape,
-                //frameFormat: m.recommendedFrameShape,
+                name: m.userName,
+                // O backend ainda não gera recomendação, então o formato do
+                // rosto e o da armação ficam como placeholder (decisão do
+                // autor: manter o campo visível, não removê-lo).
+                faceFormat: null,
+                frameFormat: null,
                 date: formatRelativeDate(m.capturedAt),
                 index: index,
-                onTap: () => onTapMeasurement(m.uuid),
+                onTap: () => onTapMeasurement(m.clientCaptureId),
               );
             },
           ),

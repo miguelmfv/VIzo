@@ -1,6 +1,6 @@
 // lib/main.dart
 
-import 'package:face_app/core/navigation/main_scaffold.dart';
+import 'package:face_app/features/auth/auth_gate.dart';
 import 'package:flutter/material.dart';
 import 'shared/themes/app_theme.dart';
 
@@ -8,7 +8,6 @@ void main() {
   WidgetsFlutterBinding.ensureInitialized();
   runApp(const VizoApp());
 }
-
 
 class VizoApp extends StatelessWidget {
   const VizoApp({super.key});
@@ -19,7 +18,9 @@ class VizoApp extends StatelessWidget {
       title: 'Vizo',
       debugShowCheckedModeBanner: false,
       theme: AppTheme.dark,
-      home: const MainScaffold(),
+      // O portão de sessão é a raiz: ele decide entre login e app, e reage
+      // ao 401 devolvendo o usuário ao login de qualquer lugar.
+      home: const AuthGate(),
     );
   }
 }

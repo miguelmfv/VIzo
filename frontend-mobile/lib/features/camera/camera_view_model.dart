@@ -4,14 +4,14 @@ import 'dart:io';
 import 'package:camera/camera.dart';
 import 'package:face_app/core/di/app_dependencies.dart';
 import 'package:face_app/core/network/api_exception.dart';
-import 'package:face_app/data/models/measurement_detail.dart';
 import 'package:face_app/features/face_analysis/face_analysis_exception.dart';
 import 'package:face_app/features/measurements/capture_session_tracker.dart';
 import 'package:face_app/data/repository/measurement_repository.dart';
-import 'package:face_app/features/measurements/measurement_response.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:uuid/uuid.dart';
+import 'package:image/image.dart' as img;
+
 
 import '../face_analysis/face_analysis_result.dart';
 import '../face_analysis/face_detection_service.dart';
@@ -70,11 +70,21 @@ class CameraViewModel extends ChangeNotifier with WidgetsBindingObserver {
   bool _isSubmitting = false;
   bool get isSubmitting => _isSubmitting;
 
-  MeasurementDetail? _response;
-  MeasurementDetail? get response =>_response;
+  /// Conforme a decisão D-2, o POST não devolve nada aproveitável, então o
+  /// que o ViewModel guarda é o FATO do envio, não um corpo de resposta.
+  bool _isSubmitted = false;
+  bool get isSubmitted => _isSubmitted;
 
   ApiException? _submitError;
   ApiException? get submitError => _submitError;
+
+  /// Há uma captura analisada e ainda não enviada (ou cujo envio falhou)
+  /// esperando por envio. A UI usa isto para oferecer "tentar de novo":
+  /// o `client_capture_id` é o mesmo e o backend é idempotente
+  /// (`get_or_create` por `user` + `client_capture_id`), então reenviar é
+  /// seguro e não duplica a medição.
+  bool get hasPendingCapture =>
+      _lastResult != null && _clientCaptureId != null && !_isSubmitted;
 
 
   /// Chama o Serviço de Detecção Facial
@@ -160,7 +170,7 @@ class CameraViewModel extends ChangeNotifier with WidgetsBindingObserver {
     _tracker.markAttempt();
     _isAnalyzing = true;
     _lastResult = null;
-    _response = null;
+    _isSubmitted = false;
     _submitError = null;
     notifyListeners();
 
@@ -308,7 +318,9 @@ class CameraViewModel extends ChangeNotifier with WidgetsBindingObserver {
       final sizeText =
       bytes == null ? '' : ' (${(bytes / 1024).toStringAsFixed(0)} KB)';
       _emit('Foto capturada$sizeText');
-      return image.path;
+      final resizedFile = await resizeToStandard(File(image.path));
+
+      return resizedFile.path;
     } on CameraException catch (e, s) {
       _log('Falha ao capturar: ${e.code} - ${e.description}',
           isError: true, stack: s);
@@ -474,6 +486,29 @@ class CameraViewModel extends ChangeNotifier with WidgetsBindingObserver {
     } catch (_) {}
   }
 
+  Future<File> resizeToStandard(File original, {int maxWidth = 1280, int maxHeight = 720}) async {
+    final bytes = await original.readAsBytes();
+    final decoded = img.decodeImage(bytes)!;
+
+    // calcula o fator de escala respeitando os dois limites
+    final scale = [
+      maxWidth / decoded.width,
+      maxHeight / decoded.height,
+    ].reduce((a, b) => a < b ? a : b);
+
+    final resized = scale < 1
+        ? img.copyResize(
+      decoded,
+      width: (decoded.width * scale).round(),
+      height: (decoded.height * scale).round(),
+    )
+        : decoded; // já está dentro do limite, não aumenta
+
+    final newBytes = img.encodeJpg(resized, quality: 90);
+    final newFile = await original.writeAsBytes(newBytes);
+    return newFile;
+  }
+
   @override
   void dispose() {
     _disposed = true;
@@ -490,15 +525,27 @@ class CameraViewModel extends ChangeNotifier with WidgetsBindingObserver {
     super.dispose();
   }
 
-  Future<MeasurementDetail?> submitLastResult() async {
+  /// Envia a última captura analisada. Devolve `true` se o backend aceitou.
+  ///
+  /// Em caso de erro, a captura é MANTIDA (`_lastResult` e
+  /// `_clientCaptureId` intactos) para que o usuário possa tentar de novo
+  /// com o mesmo `client_capture_id` — o reenvio é idempotente no backend.
+  ///
+  /// O tratamento de erro é o do `ApiClient`: a `ApiException` sobe do
+  /// repositório com o `ApiFailure` já classificado, e a mensagem de
+  /// usuário vem de `ApiFailure.userMessage`. Nada é remontado aqui.
+  Future<bool> submitLastResult() async {
     final result = _lastResult;
     final id = _clientCaptureId;
     final at = _capturedAt;
-    if (result == null || id == null || at == null || _isSubmitting) return null;
+    if (result == null || id == null || at == null || _isSubmitting) {
+      return false;
+    }
 
     _isSubmitting = true;
     _submitError = null;
     notifyListeners();
+
     try {
       final payload = CapturePayload(
         clientCaptureId: id,
@@ -509,11 +556,14 @@ class CameraViewModel extends ChangeNotifier with WidgetsBindingObserver {
         flashEnabled: _isFlashOn,
         result: result,
       );
-      _response = await _repository.createMeasurement(payload);
-      return _response;
+
+      await _repository.createMeasurement(payload);
+      _isSubmitted = true;
+      return true;
     } on ApiException catch (e) {
       _submitError = e;
-      return null;
+      _log('Falha ao enviar a captura: $e', isError: true);
+      return false;
     } finally {
       _isSubmitting = false;
       notifyListeners();

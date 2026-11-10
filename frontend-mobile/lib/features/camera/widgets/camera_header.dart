@@ -1,11 +1,10 @@
-import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 
 class CameraHeader extends StatelessWidget {
 
   final VoidCallback onBack;
 
-  const CameraHeader({required this.onBack});
+  const CameraHeader({super.key, required this.onBack});
 
   @override
   Widget build(BuildContext context) {
@@ -16,7 +15,7 @@ class CameraHeader extends StatelessWidget {
         children: [
           // Logo/nome centralizado
           const Text(
-            'FaceID',                   // 🔁 Substituir pelo nome real do app
+            'Vizo',
             style: TextStyle(
               color: Colors.white,
               fontSize: 20,
@@ -37,10 +36,10 @@ class CameraHeader extends StatelessWidget {
                   width: 40,
                   height: 40,
                   decoration: BoxDecoration(
-                    color: Colors.white.withOpacity(0.08),
+                    color: Colors.white.withValues(alpha: 0.08),
                     borderRadius: BorderRadius.circular(12),
                     border: Border.all(
-                      color: Colors.white.withOpacity(0.15),
+                      color: Colors.white.withValues(alpha: 0.15),
                     ),
                   ),
                   child: const Icon(

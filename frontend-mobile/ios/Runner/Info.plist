@@ -47,6 +47,19 @@
 	<true/>
 	<key>NSCameraUsageDescription</key>
     <string>O Vizo usa a câmera para analisar o formato do seu rosto. As imagens ficam apenas no seu dispositivo.</string>
-    <key>NSAllowsLocalNetworking</key>
+    <!-- ATS: o backend de desenvolvimento e servido em HTTP simples
+         (http://192.168.18.197:8000), e o iOS bloqueia cleartext por
+         padrao. NSAllowsLocalNetworking libera SO enderecos de rede
+         local, que e o caso do servidor de desenvolvimento; e a opcao
+         estreita, nao NSAllowsArbitraryLoads, que liberaria qualquer HTTP.
+
+         Antes esta chave estava solta no nivel de cima e SEM VALOR, o que
+         tornava o Info.plist um XML invalido (plist nao aceita <key> sem o
+         valor seguinte) e quebrava o build de iOS. -->
+    <key>NSAppTransportSecurity</key>
+    <dict>
+        <key>NSAllowsLocalNetworking</key>
+        <true/>
+    </dict>
 </dict>
 </plist>

@@ -1,6 +1,4 @@
-import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
-import '../../features/camera/camera_page.dart';
 import '../themes/app_theme.dart';
 import 'package:google_fonts/google_fonts.dart';
 
@@ -8,10 +6,16 @@ class AppNavigationBar extends StatelessWidget {
   final int currentIndex;
   final void Function(int) onTap;
 
+  /// Quem navega para a câmera é o `MainScaffold`, não esta barra: ele é
+  /// que precisa saber da volta para recarregar o histórico. Antes o push
+  /// acontecia aqui dentro, e o resultado da captura se perdia.
+  final VoidCallback onCapture;
+
   const AppNavigationBar({
     super.key,
     required this.currentIndex,
-    required this.onTap
+    required this.onTap,
+    required this.onCapture,
   });
 
   @override
@@ -34,9 +38,7 @@ class AppNavigationBar extends StatelessWidget {
             ),
 
             GestureDetector(
-              onTap: () => Navigator.of(context).push(
-                MaterialPageRoute(builder: (_) => const CameraPage())
-              ),
+              onTap: onCapture,
               child: Container(
                 width: 54,
                 height: 54,
@@ -50,7 +52,7 @@ class AppNavigationBar extends StatelessWidget {
                   ),
                   boxShadow: [
                     BoxShadow(
-                      color: AppColors.textPrimary.withOpacity(0.3),
+                      color: AppColors.textPrimary.withValues(alpha: 0.3),
                       blurRadius: 16,
                       offset: const Offset(0, 4),
                     ),

@@ -5,12 +5,21 @@ import 'package:face_app/core/config/app_config.dart';
 
 import 'api_exception.dart';
 
-/// Devolve o token atual (ou null). Será usado quando o login existir.
+/// Devolve o token atual (ou null). Fornecido pelo `SessionManager`.
 typedef AuthTokenProvider = Future<String?> Function();
 
+/// Avisado quando o servidor recusa a credencial com 401. Serve para o app
+/// encerrar a sessão e devolver o usuário ao login, sem que cada tela
+/// precise tratar isso por conta própria.
+typedef UnauthorizedCallback = void Function();
+
 class ApiClient {
-  ApiClient({Dio? dio, AuthTokenProvider? tokenProvider})
-      : _dio = dio ??
+  ApiClient({
+    Dio? dio,
+    AuthTokenProvider? tokenProvider,
+    UnauthorizedCallback? onUnauthorized,
+  })  : _onUnauthorized = onUnauthorized,
+        _dio = dio ??
       Dio(
         BaseOptions(
           baseUrl: AppConfig.apiBaseUrl,
@@ -46,6 +55,7 @@ class ApiClient {
   }
 
   final Dio _dio;
+  final UnauthorizedCallback? _onUnauthorized;
   static const _logName = 'Api';
 
   Future<Map<String, dynamic>> post(
@@ -103,6 +113,12 @@ class ApiClient {
             : code >= 500
             ? ApiFailure.server
             : ApiFailure.unknown;
+
+        // Só 401 encerra a sessão. Um 403 é falta de PERMISSÃO, não sessão
+        // vencida — apagar o token nesse caso faria o usuário relogar para
+        // continuar sem permissão.
+        if (code == 401) _onUnauthorized?.call();
+
         return ApiException(failure, statusCode: code, details: e.response?.data);
       default:
         return ApiException(ApiFailure.unknown, details: e.message);

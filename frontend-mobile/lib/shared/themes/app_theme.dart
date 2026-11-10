@@ -103,7 +103,7 @@ class AppTheme {
     // ── BottomNavigationBar ────────────────────────────────
     navigationBarTheme: NavigationBarThemeData(
       backgroundColor: AppColors.surface,
-      indicatorColor: AppColors.accent.withOpacity(0.15),
+      indicatorColor: AppColors.accent.withValues(alpha: 0.15),
       labelTextStyle: WidgetStateProperty.all(
         const TextStyle(
           fontFamily: 'DMSans',

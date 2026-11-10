@@ -18,11 +18,20 @@ class FaceContourPoint {
 
   const FaceContourPoint({required this.x, required this.y});
 
-  factory FaceContourPoint.fromJson(List<dynamic> pair) {
-    return FaceContourPoint(
-      x: (pair[0] as num).toInt(),
-      y: (pair[1] as num).toInt(),
-    );
+  /// Parse defensivo de um ponto `[x, y]` vindo do JSON.
+  ///
+  /// Substitui o antigo `fromJson`, que fazia `pair[0] as num` direto e
+  /// levantava exceção em qualquer valor fora do formato. No backend
+  /// `landmarks` e `contours` são `DictField()` sem validacao da forma
+  /// interna, então um par malformado é possível — e um ponto ruim não pode
+  /// derrubar a tela inteira. Devolve `null` para o chamador descartar.
+  static FaceContourPoint? tryParse(Object? raw) {
+    if (raw is! List || raw.length < 2) return null;
+    final x = raw[0];
+    final y = raw[1];
+    if (x is! num || y is! num) return null;
+    if (!x.isFinite || !y.isFinite) return null;
+    return FaceContourPoint(x: x.toInt(), y: y.toInt());
   }
 }
 
@@ -50,10 +59,21 @@ class Measurement {
   /// leves, então mantidos por completo.
   final Map<String, FaceContourPoint> landmarks;
 
-  /// Só o contorno do rosto é mantido aqui — os demais contornos (olhos,
-  /// sobrancelhas, boca) vêm do backend mas são descartados no parse, já
-  /// que essa tela não precisa deles.
-  final List<FaceContourPoint> faceContour;
+  /// Todos os grupos de contorno, como o backend devolve: a chave é o nome
+  /// do grupo no ML Kit ('face', 'leftEye', 'upperLipTop', ...) e o valor
+  /// são os pontos daquele grupo, em PIXELS da foto original.
+  ///
+  /// Antes o parse guardava SÓ `contours['face']` e jogava os outros 14
+  /// grupos no lixo, o que deixava o desenho da tela de detalhe sem nada
+  /// para plotar além do oval.
+  final Map<String, List<FaceContourPoint>> contours;
+
+  /// Contorno do rosto — atalho para `contours['face']`.
+  ///
+  /// Virou getter em vez de campo próprio: com os dois lado a lado havia
+  /// duas fontes de verdade para o mesmo dado, que podiam divergir. Quem já
+  /// lia `measurement.faceContour` continua funcionando sem mudança.
+  List<FaceContourPoint> get faceContour => contours['face'] ?? const [];
 
   /// Ainda não existe no JSON atual do backend. Deixei o campo pronto:
   /// quando o backend passar a enviar, só preenche sozinho via fromJson.
@@ -77,14 +97,13 @@ class Measurement {
     required this.jawToFaceWidthRatio,
     required this.faceWidthToEyeDistanceRatio,
     this.landmarks = const {},
-    this.faceContour = const [],
+    this.contours = const {},
     this.faceShape,
   });
 
   factory Measurement.fromJson(Map<String, dynamic> json) {
     final landmarksRaw = json['landmarks'] as Map<String, dynamic>? ?? {};
     final contoursRaw = json['contours'] as Map<String, dynamic>? ?? {};
-    final faceContourRaw = contoursRaw['face'] as List<dynamic>? ?? [];
 
     return Measurement(
       id: json['id'] as int,
@@ -108,15 +127,40 @@ class Measurement {
       (json['jaw_to_face_width_ratio'] as num).toDouble(),
       faceWidthToEyeDistanceRatio:
       (json['face_width_to_eye_distance_ratio'] as num).toDouble(),
-      landmarks: landmarksRaw.map(
-            (key, value) =>
-            MapEntry(key, FaceContourPoint.fromJson(value as List<dynamic>)),
-      ),
-      faceContour: faceContourRaw
-          .map((pair) => FaceContourPoint.fromJson(pair as List<dynamic>))
-          .toList(),
+      landmarks: _parseLandmarks(landmarksRaw),
+      contours: _parseContours(contoursRaw),
       faceShape: json['face_shape'] as String?,
     );
+  }
+
+  /// Pontos nomeados. Par malformado é descartado em silêncio, não quebra.
+  static Map<String, FaceContourPoint> _parseLandmarks(
+      Map<String, dynamic> raw) {
+    final result = <String, FaceContourPoint>{};
+    for (final entry in raw.entries) {
+      final point = FaceContourPoint.tryParse(entry.value);
+      if (point != null) result[entry.key] = point;
+    }
+    return result;
+  }
+
+  /// Grupos de contorno. Grupo cujo valor não é lista, ou que fica sem
+  /// nenhum ponto válido, nao entra no mapa — assim a contagem de
+  /// "<N> pontos / <M> contornos" na tela não conta grupo vazio.
+  static Map<String, List<FaceContourPoint>> _parseContours(
+      Map<String, dynamic> raw) {
+    final result = <String, List<FaceContourPoint>>{};
+    for (final entry in raw.entries) {
+      final value = entry.value;
+      if (value is! List) continue;
+      final points = <FaceContourPoint>[];
+      for (final item in value) {
+        final point = FaceContourPoint.tryParse(item);
+        if (point != null) points.add(point);
+      }
+      if (points.isNotEmpty) result[entry.key] = points;
+    }
+    return result;
   }
 }
 

@@ -74,7 +74,7 @@ class _FaceGuideOverlayState extends State<FaceGuideOverlay>
 
     return [
       // Top-left
-      Positioned(
+      const Positioned(
         top: padding, left: padding,
         child: _CornerBracket(
           size: size, thickness: thickness, color: color,
@@ -82,7 +82,7 @@ class _FaceGuideOverlayState extends State<FaceGuideOverlay>
         ),
       ),
       // Top-right
-      Positioned(
+      const Positioned(
         top: padding, right: padding,
         child: _CornerBracket(
           size: size, thickness: thickness, color: color,
@@ -90,7 +90,7 @@ class _FaceGuideOverlayState extends State<FaceGuideOverlay>
         ),
       ),
       // Bottom-left
-      Positioned(
+      const Positioned(
         bottom: padding, left: padding,
         child: _CornerBracket(
           size: size, thickness: thickness, color: color,
@@ -98,7 +98,7 @@ class _FaceGuideOverlayState extends State<FaceGuideOverlay>
         ),
       ),
       // Bottom-right
-      Positioned(
+      const Positioned(
         bottom: padding, right: padding,
         child: _CornerBracket(
           size: size, thickness: thickness, color: color,
@@ -118,7 +118,7 @@ class _FaceOvalPainter extends CustomPainter {
   @override
   void paint(Canvas canvas, Size size) {
     final paint = Paint()
-      ..color = Colors.white.withOpacity(opacity)
+      ..color = Colors.white.withValues(alpha: opacity)
       ..style = PaintingStyle.stroke
       ..strokeWidth = 1.5;
 

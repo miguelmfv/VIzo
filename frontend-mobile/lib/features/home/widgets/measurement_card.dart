@@ -4,20 +4,30 @@ import 'package:google_fonts/google_fonts.dart';
 import '../../../shared/themes/app_theme.dart';
 
 class MeasurementCard extends StatelessWidget {
+  /// Nome do titular, como o backend o devolve na listagem (`user_name`).
   final String name;
-  //final String faceFormat;
-  //final String frameFormat;
+
+  /// Formato do rosto e da armação recomendada.
+  ///
+  /// Nulos enquanto o backend não gerar recomendação — e o campo continua
+  /// na tela, com placeholder, em vez de ser removido. Quando o serviço de
+  /// decisão existir, é só passar o valor.
+  final String? faceFormat;
+  final String? frameFormat;
+
   final String date;
   final int index; // usado para escalonar a animação de entrada
   final VoidCallback? onTap;
 
+  static const String _placeholder = 'a definir';
+
   const MeasurementCard({
     super.key,
     required this.name,
-    //required this.faceFormat,
-    //required this.frameFormat,
     required this.date,
     required this.index,
+    this.faceFormat,
+    this.frameFormat,
     this.onTap,
   });
 
@@ -47,7 +57,8 @@ class MeasurementCard extends StatelessWidget {
             ),
             const SizedBox(height: 4),
             Text(
-              'rosto $name – armação $name', //todo ajeitar aqui
+              'rosto ${faceFormat ?? _placeholder} · '
+              'armação ${frameFormat ?? _placeholder}',
               style: GoogleFonts.dmSans(
                 fontSize: 12,
                 color: AppColors.textMuted,

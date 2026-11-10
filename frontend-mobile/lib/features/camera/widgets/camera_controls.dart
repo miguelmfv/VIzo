@@ -93,12 +93,12 @@ class _IconControlButton extends StatelessWidget {
         decoration: BoxDecoration(
           shape: BoxShape.circle,
           color: isActive
-              ? Colors.white.withOpacity(0.2)
-              : Colors.white.withOpacity(0.08),
+              ? Colors.white.withValues(alpha: 0.2)
+              : Colors.white.withValues(alpha: 0.08),
           border: Border.all(
             color: isActive
-                ? Colors.white.withOpacity(0.6)
-                : Colors.white.withOpacity(0.15),
+                ? Colors.white.withValues(alpha: 0.6)
+                : Colors.white.withValues(alpha: 0.15),
           ),
         ),
         child: Icon(

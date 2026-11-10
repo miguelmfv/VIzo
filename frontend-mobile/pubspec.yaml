@@ -31,9 +31,7 @@ dependencies:
   device_info_plus: ^13.3.0
   package_info_plus: ^10.2.2
   uuid: ^4.6.0
-
-  # Futuramente: ‘upload’ de imagens para API Django
-  # dio: ^5.4.0
+  image: ^4.2.0
 
 dev_dependencies:
   flutter_test:

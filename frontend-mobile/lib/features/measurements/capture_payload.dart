@@ -1,5 +1,4 @@
 import 'dart:math';
-import 'dart:ui' show Offset;
 
 import 'package:face_app/core/device/app_metadata_provider.dart';
 import 'package:face_app/features/face_analysis/face_analysis_result.dart';

@@ -18,3 +18,19 @@ String formatRelativeDate(DateTime dateTime) {
 
   return '${_twoDigits(local.day)}/${_twoDigits(local.month)} · $time';
 }
+
+/// Formata data e hora por extenso: "09/11/2026 23:47".
+///
+/// Usada no resumo da tela de Perfil. A tela de detalhe tem hoje uma cópia
+/// privada deste mesmo formato (`_formatCapturedAt`); não a unifiquei para
+/// não alterar um arquivo fora do escopo desta tarefa — é uma linha de
+/// troca quando o autor quiser.
+String formatAbsoluteDate(DateTime dateTime) {
+  final local = dateTime.toLocal();
+  final day = _twoDigits(local.day);
+  final month = _twoDigits(local.month);
+  final hour = _twoDigits(local.hour);
+  final minute = _twoDigits(local.minute);
+
+  return '$day/$month/${local.year} $hour:$minute';
+}

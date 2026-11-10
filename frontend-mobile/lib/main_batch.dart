@@ -8,8 +8,11 @@ import 'dart:math' as math;
 import '/features/face_analysis/face_metrics_calculator.dart';
 
 const _exts = {'.jpg', '.jpeg', '.png', '.webp', '.bmp'};
-const _saveFaceOval = true; // salva os 36 pontos do contorno do rosto
 const _sep = ';';
+
+// Havia aqui um `_saveFaceOval = true` que nada lia: o contorno do rosto
+// (os 36 pontos) já entra pelo `_contourTypes['face']` e é sempre salvo.
+// A constante era vestigial e o analyzer a apontava como código morto.
 
 /// Landmarks: mesmos nomes do JSON do app.
 const _landmarkTypes = <String, FaceLandmarkType>{
