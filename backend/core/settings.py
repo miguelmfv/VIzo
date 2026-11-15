@@ -28,19 +28,21 @@ BASE_DIR = Path(__file__).resolve().parent.parent
 # See https://docs.djangoproject.com/en/6.0/howto/deployment/checklist/
 
 # SECURITY WARNING: keep the secret key used in production secret!
-SECRET_KEY = 'django-insecure-6ez2x!q=@)7bqitckf+4g!pabem6iacfzpwer*acvpf@j_03##'
+SECRET_KEY = os.getenv('DJANGO_SECRET_KEY', 'dev-only-insecure-key')
 
 # SECURITY WARNING: don't run with debug turned on in production!
-DEBUG = True
+DEBUG = os.getenv('DJANGO_DEBUG', 'False') == 'True'
 
-ALLOWED_HOSTS = [
-    'localhost',
-    '127.0.0.1',
-    '0.0.0.0',
-    '192.168.18.197',
-]
+ALLOWED_HOSTS = (os.getenv('DJANGO_ALLOWED_HOSTS',
+                          'localhost, 127.0.0.1, 0.0.0.0, 192.168.18.197')
+                 .split(','))
 
-RECOMMENDATION_SERVICE_TOKEN = '9fb844e6-e7f2-4acb-8a11-b66b46986a92'
+RECOMMENDATION_SERVICE_TOKEN = os.getenv('RECOMMENDATION_SERVICE_TOKEN', 'dev-token')
+
+CSRF_TRUSTED_ORIGINS = [o for o in os.getenv('DJANGO_CSRF_TRUSTED_ORIGINS', '').split(',') if o]
+SECURE_PROXY_SSL_HEADER = ('HTTP_X_FORWARDED_PROTO', 'https')
+
+STATIC_ROOT = BASE_DIR / 'staticfiles'
 
 # Application definition
 
@@ -86,6 +88,7 @@ MIDDLEWARE = [
     'django.contrib.auth.middleware.AuthenticationMiddleware',
     'django.contrib.messages.middleware.MessageMiddleware',
     'django.middleware.clickjacking.XFrameOptionsMiddleware',
+    'whitenoise.middleware.WhiteNoiseMiddleware',
 ]
 
 ROOT_URLCONF = 'core.urls'

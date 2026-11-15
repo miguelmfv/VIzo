@@ -1,47 +1,47 @@
 services:
   db:
     image: mysql:8.0
-    restart: on-failure
-    environment:
-      MYSQL_DATABASE: vizo_db
-      MYSQL_ROOT_PASSWORD: vizoDBAdmin2026
-      MYSQL_USER: vizo_user_db
-      MYSQL_PASSWORD: vizoDBuser2026
-    ports:
-      - "3306:3306"
+    restart: unless-stopped
+    env_file: .env.prod
     volumes:
       - mysql_data:/var/lib/mysql
       - ./db/init:/docker-entrypoint-initdb.d
-    networks:
-      - vizo_network
+    networks: [vizo_network]
     healthcheck:
-      test: [ "CMD", "mysqladmin", "ping", "-h", "localhost", "-u", "root", "-p$$MYSQL_ROOT_PASSWORD" ]
+      test: ["CMD", "mysqladmin", "ping", "-h", "localhost", "-u", "root", "-p$$MYSQL_ROOT_PASSWORD"]
       interval: 5s
       timeout: 5s
       retries: 10
+
   backend:
     build:
       context: ./backend
       dockerfile: Dockerfile
-    ports:
-      - "8000:8000"
-    volumes:
-      - ./backend:/usr/src/app
-    env_file:
-      - ./backend/.env
+    restart: unless-stopped
+    env_file: .env.prod
+    command: ["gunicorn", "core.wsgi:application", "--bind", "0.0.0.0:8000",
+              "--workers", "2", "--threads", "2", "--timeout", "60"]
+    expose: ["8000"]
     depends_on:
       db:
-        condition: service_healthy    # <- só sobe o backend quando o MySQL responder
-    environment:
-      DJANGO_ADMIN_USERNAME: admin@vizo.local
-      DJANGO_ADMIN_FIRST_NAME: admin
-      DJANGO_ADMIN_LAST_NAME: admin
-      DJANGO_ADMIN_PASSWORD: admin
-    networks:
-      - vizo_network
+        condition: service_healthy
+    networks: [vizo_network]
+
+  caddy:
+    image: caddy:2
+    restart: unless-stopped
+    ports: ["80:80", "443:443", "443:443/udp"]
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile
+      - caddy_data:/data
+      - caddy_config:/config
+    depends_on: [backend]
+    networks: [vizo_network]
 
 volumes:
   mysql_data:
+  caddy_data:
+  caddy_config:
 
 networks:
   vizo_network:
