@@ -202,7 +202,11 @@ class _CameraPageState extends State<CameraPage> {
                         CameraHeader(onBack: _close),
 
                         Expanded(
-                          child: CameraPreviewArea(viewModel: _viewModel),
+                          child: CameraPreviewArea(
+                            viewModel: _viewModel,
+                            // Opção B: preenche o card inteiro, sem as faixas preta.
+                            fillArea: true,
+                          ),
                         ),
 
                         // ── 3. CONTROLES ───────────────────────────────

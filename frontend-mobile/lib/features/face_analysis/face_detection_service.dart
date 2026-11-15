@@ -22,7 +22,8 @@ class FaceDetectionService {
           enableContours: true,       // oval do rosto (36 pontos) -> métricas
           enableLandmarks: true,      // olhos, nariz, boca, orelhas
           enableClassification: true, // sorriso / olhos abertos
-          minFaceSize: 0.35,          // ignora rostos < 25% da largura da imagem
+          minFaceSize: 0.50,          // ignora rostos com largura < 50% da largura da imagem
+                                      // (0.50 = 50%; o valor fica, D-24 — só o comentário estava errado)
           enableTracking: true,
         ),
       );
@@ -30,9 +31,9 @@ class FaceDetectionService {
   final FaceDetector _detector;
 
   // Limites de pose (graus). Ajuste conforme os testes.
-  static const double maxYaw = 25;
-  static const double maxPitch = 25;
-  static const double maxRoll = 25;
+  static const double maxYaw = 15;
+  static const double maxPitch = 15;
+  static const double maxRoll = 15;
 
   static const _logName = 'FaceAnalysis';
 
@@ -53,10 +54,27 @@ class FaceDetectionService {
       _log('Nenhum rosto detectado');
       throw const FaceAnalysisException(FaceAnalysisFailure.noFaceDetected);
     }
+    
+    if (faces.length > 1) {
+      _log('Mais de um rosto foi detectado');
+      throw const FaceAnalysisException(FaceAnalysisFailure.moreThanOneFace);
+    }
 
     // Com contornos habilitados, o ML Kit devolve apenas o rosto mais proeminente.
     final face = faces.first;
     if (kDebugMode) _logRawFace(face);
+
+    // [T4-INSTRUMENTACAO] temporário: medir o rosto em relação à imagem.
+    // debugPrint e não _log: developer.log não chega ao logcat, só ao
+    // serviço da VM. Medido no aparelho — a primeira captura não logou nada.
+    if (kDebugMode) {
+      final imgSize = await _readImageSize(imagePath);
+      final fracao = face.boundingBox.width / imgSize.width;
+      debugPrint('[T4-captura] imagem=${imgSize.width.toInt()}x${imgSize.height.toInt()}'
+          ' bbox=${face.boundingBox}'
+          ' bboxLargura=${face.boundingBox.width.toStringAsFixed(1)}'
+          ' fracaoLargura=${fracao.toStringAsFixed(4)}');
+    }
 
     final yaw = face.headEulerAngleY;
     final pitch = face.headEulerAngleX;
