@@ -37,6 +37,10 @@ else:
         print(f"Superusuário '{first_name}' já existe.")
 PY
 
+echo "Criando arquivos estáticos"
+
+python manage.py collectstatic --noinput
+
 echo "Iniciando servidor Django..."
 
 if [ "$#" -gt 0 ]; then

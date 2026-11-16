@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+    Libera tráfego HTTP em texto claro APENAS para o backend de
+    desenvolvimento.
+
+    Desde o Android 9 (API 28) o padrão é bloquear HTTP sem TLS. Até aqui
+    quem salvava o desenvolvimento era android/app/src/debug/AndroidManifest.xml,
+    que declara usesCleartextTraffic="true" — mas isso vale só no build de
+    debug: num APK de release TODA requisição ao backend falharia.
+
+    A opção escolhida pelo autor foi a restrita: liberar os hosts do
+    backend, e não usesCleartextTraffic no manifest principal, que abriria
+    texto claro para qualquer destino.
+
+    10.0.2.2 é o host visto de dentro do emulador Android.
+-->
+<network-security-config>
+    <domain-config cleartextTrafficPermitted="true">
+        <domain includeSubdomains="false">192.168.18.197</domain>
+        <domain includeSubdomains="false">localhost</domain>
+        <domain includeSubdomains="false">10.0.2.2</domain>
+    </domain-config>
+</network-security-config>

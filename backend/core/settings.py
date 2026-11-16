@@ -33,9 +33,10 @@ SECRET_KEY = os.getenv('DJANGO_SECRET_KEY', 'dev-only-insecure-key')
 # SECURITY WARNING: don't run with debug turned on in production!
 DEBUG = os.getenv('DJANGO_DEBUG', 'False') == 'True'
 
-ALLOWED_HOSTS = (os.getenv('DJANGO_ALLOWED_HOSTS',
-                          'localhost, 127.0.0.1, 0.0.0.0, 192.168.18.197')
-                 .split(','))
+ALLOWED_HOSTS = [h.strip() for h in
+                 os.getenv('DJANGO_ALLOWED_HOSTS',
+                           'localhost, 127.0.0.1, 0.0.0.0, 192.168.18.197')
+                 .split(',') if h.strip()]
 
 RECOMMENDATION_SERVICE_TOKEN = os.getenv('RECOMMENDATION_SERVICE_TOKEN', 'dev-token')
 
