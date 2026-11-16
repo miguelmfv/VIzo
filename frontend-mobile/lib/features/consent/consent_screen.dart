@@ -35,34 +35,31 @@ const String kConsentTitle = 'Antes de criar sua conta';
 const String kConsentSubtitle =
     'Leia e decida. Você pode recusar e continuar usando o login normalmente.';
 
+// IMPORTANTE para quem for editar este texto: cada parágrafo é UMA linha só
+// aqui no código, por mais longa que fique. Quebra de linha no meio de um
+// parágrafo vira quebra de linha na tela, e o texto deixa de se reajustar à
+// largura do aparelho — foi assim que a primeira versão saiu com linhas
+// truncadas no meio da frase. Use linha em branco para separar parágrafos.
 const String kConsentBody = '''
-RASCUNHO — texto provisório, ainda não revisado. Será substituído pelo texto
-definitivo escrito pelo autor antes da entrega.
+RASCUNHO — texto provisório, ainda não revisado. Será substituído pelo texto definitivo escrito pelo autor antes da entrega.
 
 O que o Vizo faz
-O Vizo tira uma foto do seu rosto pela câmera frontal e mede pontos do rosto
-para sugerir formatos de armação de óculos.
+O Vizo tira uma foto do seu rosto pela câmera frontal e mede pontos do rosto para sugerir formatos de armação de óculos.
 
 Uso da câmera
-A câmera só é acionada quando você toca no botão de captura. O aplicativo não
-usa a câmera em segundo plano e não grava vídeo nem áudio.
+A câmera só é acionada quando você toca no botão de captura. O aplicativo não usa a câmera em segundo plano e não grava vídeo nem áudio.
 
 Dado biométrico
-As medidas do seu rosto são dado biométrico e, pela LGPD, dado pessoal
-sensível. Elas são usadas para gerar a sua medição e a recomendação de armação,
-e para nada além disso.
+As medidas do seu rosto são dado biométrico e, pela LGPD, dado pessoal sensível. Elas são usadas para gerar a sua medição e a recomendação de armação, e para nada além disso.
 
 Processamento no próprio aparelho
-A análise do rosto acontece dentro do seu celular. É o aparelho que detecta o
-rosto e calcula as medidas.
+A análise do rosto acontece dentro do seu celular. É o aparelho que detecta o rosto e calcula as medidas.
 
 A imagem não é enviada
-A foto não sai do aparelho e não é armazenada em servidor. O que é enviado para
-a sua conta são apenas as medidas calculadas, ligadas ao seu cadastro.
+A foto não sai do aparelho e não é armazenada em servidor. O que é enviado para a sua conta são apenas as medidas calculadas, ligadas ao seu cadastro.
 
 Sua decisão
-Se você recusar, nenhuma conta é criada e nenhum dado é coletado. Você volta
-para a tela de login.
+Se você recusar, nenhuma conta é criada e nenhum dado é coletado. Você volta para a tela de login.
 ''';
 
 const String kConsentAcceptLabel = 'Aceito e quero criar minha conta';
