@@ -10,6 +10,7 @@ import 'package:google_fonts/google_fonts.dart';
 
 import '../../core/di/app_dependencies.dart';
 import '../../shared/themes/app_theme.dart';
+import '../consent/consent_screen.dart';
 import 'auth_view_model.dart';
 
 class LoginScreen extends StatefulWidget {
@@ -28,6 +29,14 @@ class _LoginScreenState extends State<LoginScreen> {
   final _lastNameController = TextEditingController();
 
   bool _obscurePassword = true;
+
+  /// Trava de resposta única do consentimento.
+  ///
+  /// A `ConsentScreen` usa `PopScope(canPop: false)` e chama `onRefuse` a
+  /// **cada** toque no voltar do sistema, sem sair sozinha. Dois toques
+  /// rápidos chamariam o `pop` duas vezes, e o segundo sairia da própria
+  /// `LoginScreen` — que é a raiz do `AuthGate`, não uma rota empilhada.
+  bool _consentAnswered = false;
 
   @override
   void initState() {
@@ -60,6 +69,57 @@ class _LoginScreenState extends State<LoginScreen> {
       firstName: _firstNameController.text,
       lastName: _lastNameController.text,
     );
+  }
+
+  /// Intercepta a ida para o modo cadastro: o termo aparece **antes** do
+  /// formulário (D-37).
+  ///
+  /// A interceptação é aqui, no chamador, e não dentro do `toggleMode()`: o
+  /// `AuthViewModel` é um `ChangeNotifier` sem `BuildContext`, e a tela cheia
+  /// da D-38 precisa de `Navigator`. Interceptar aqui deixa o ViewModel
+  /// intocado — nenhum campo novo, nenhuma mudança de contrato.
+  ///
+  /// Nada é persistido (D-40): o estado vive só na pilha de navegação, então
+  /// alternar de novo para cadastro mostra o termo de novo.
+  Future<void> _onToggleRequested() async {
+    // Voltando de cadastro para login não há o que consentir. O mesmo botão
+    // alterna nos dois sentidos, e só a ida pede o termo.
+    if (_viewModel.isRegistering) {
+      _viewModel.toggleMode();
+      return;
+    }
+
+    FocusScope.of(context).unfocus();
+    _consentAnswered = false;
+
+    final accepted = await Navigator.of(context).push<bool>(
+      MaterialPageRoute<bool>(
+        // Passo modal: entra de baixo para cima, como uma etapa que exige
+        // resposta, em vez de uma navegação lateral qualquer.
+        fullscreenDialog: true,
+        builder: (routeContext) => ConsentScreen(
+          onAccept: () => _answerConsent(routeContext, true),
+          onRefuse: () => _answerConsent(routeContext, false),
+        ),
+      ),
+    );
+
+    if (!mounted) return;
+
+    // Recusa — ou o voltar do sistema, que a tela trata como recusa — não faz
+    // nada: a `LoginScreen` **já está** em modo login, que é exatamente o
+    // estado final que a D-39 pede. Sem `SystemNavigator.pop()`, sem `exit`,
+    // sem tela intermediária.
+    if (accepted ?? false) {
+      _viewModel.toggleMode();
+    }
+  }
+
+  /// Única saída da `ConsentScreen`: ela avisa, quem navega é esta tela.
+  void _answerConsent(BuildContext routeContext, bool accepted) {
+    if (_consentAnswered) return;
+    _consentAnswered = true;
+    Navigator.of(routeContext).pop(accepted);
   }
 
   @override
@@ -167,8 +227,9 @@ class _LoginScreenState extends State<LoginScreen> {
                   const SizedBox(height: 18),
                   Center(
                     child: TextButton(
-                      onPressed:
-                          _viewModel.isSubmitting ? null : _viewModel.toggleMode,
+                      onPressed: _viewModel.isSubmitting
+                          ? null
+                          : _onToggleRequested,
                       child: Text(
                         isRegistering
                             ? 'Já tenho conta. Entrar'
