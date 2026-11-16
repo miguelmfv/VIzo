@@ -1,6 +1,5 @@
 import 'dart:math' as math;
 
-import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 
 /// FaceGuideOverlay — guia de posicionamento facial sobre o preview da câmera.
@@ -25,11 +24,7 @@ class FaceGuideOverlay extends StatefulWidget {
   /// Folga vertical mínima entre o oval e as bordas do card.
   static const double _verticalSlack = 12.0;
 
-  const FaceGuideOverlay({super.key, this.logGeometry = false});
-
-  /// Quando true, imprime a geometria medida via `debugPrint`. Serve apenas
-  /// para instrumentação manual; fica desligado por padrão.
-  final bool logGeometry;
+  const FaceGuideOverlay({super.key});
 
   @override
   State<FaceGuideOverlay> createState() => _FaceGuideOverlayState();
@@ -39,7 +34,6 @@ class _FaceGuideOverlayState extends State<FaceGuideOverlay>
     with SingleTickerProviderStateMixin {
   late final AnimationController _controller;
   late final Animation<double> _breath;
-  String? _loggedGeometry;
 
   @override
   void initState() {
@@ -79,19 +73,6 @@ class _FaceGuideOverlayState extends State<FaceGuideOverlay>
     );
   }
 
-  void _maybeLog(Size area, Rect rect) {
-    if (!widget.logGeometry || !kDebugMode) return;
-    final line = 'area=${area.width.toStringAsFixed(1)}x'
-        '${area.height.toStringAsFixed(1)} '
-        'oval=${rect.width.toStringAsFixed(1)}x'
-        '${rect.height.toStringAsFixed(1)} '
-        'fracaoLargura=${(rect.width / area.width).toStringAsFixed(4)} '
-        'razaoOval=${(rect.height / rect.width).toStringAsFixed(4)}';
-    if (line == _loggedGeometry) return;
-    _loggedGeometry = line;
-    debugPrint('[T4-guia] $line');
-  }
-
   @override
   Widget build(BuildContext context) {
     return LayoutBuilder(
@@ -100,7 +81,6 @@ class _FaceGuideOverlayState extends State<FaceGuideOverlay>
         if (!area.isFinite || area.isEmpty) return const SizedBox.shrink();
 
         final rect = _guideRect(area);
-        _maybeLog(area, rect);
 
         return AnimatedBuilder(
           animation: _breath,

@@ -1,5 +1,4 @@
 import 'package:camera/camera.dart';
-import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 
 import '../camera_view_model.dart';
@@ -26,13 +25,6 @@ class CameraPreviewArea extends StatelessWidget {
   /// direto no Stack: precisa de um Center (A) ou de um FittedBox (B).
   Widget _buildPreview(CameraController controller) {
     final previewSize = controller.value.previewSize;
-
-    // [T4-INSTRUMENTACAO] temporário: geometria real do preview.
-    if (kDebugMode) {
-      debugPrint('[T4-preview] previewSize=$previewSize'
-          ' aspectRatio=${controller.value.aspectRatio}'
-          ' fillArea=$fillArea');
-    }
 
     // Opção A (ou tamanho ainda desconhecido): constraints soltas pelo Center.
     if (!fillArea || previewSize == null) {
@@ -88,7 +80,7 @@ class CameraPreviewArea extends StatelessWidget {
                 ),
 
               // Overlay: guia oval de rosto + corner brackets
-              const FaceGuideOverlay(logGeometry: true),
+              const FaceGuideOverlay(),
 
               // Label de instrução (bottom da câmera)
               const Positioned(

@@ -64,18 +64,6 @@ class FaceDetectionService {
     final face = faces.first;
     if (kDebugMode) _logRawFace(face);
 
-    // [T4-INSTRUMENTACAO] temporário: medir o rosto em relação à imagem.
-    // debugPrint e não _log: developer.log não chega ao logcat, só ao
-    // serviço da VM. Medido no aparelho — a primeira captura não logou nada.
-    if (kDebugMode) {
-      final imgSize = await _readImageSize(imagePath);
-      final fracao = face.boundingBox.width / imgSize.width;
-      debugPrint('[T4-captura] imagem=${imgSize.width.toInt()}x${imgSize.height.toInt()}'
-          ' bbox=${face.boundingBox}'
-          ' bboxLargura=${face.boundingBox.width.toStringAsFixed(1)}'
-          ' fracaoLargura=${fracao.toStringAsFixed(4)}');
-    }
-
     final yaw = face.headEulerAngleY;
     final pitch = face.headEulerAngleX;
     final roll = face.headEulerAngleZ;
