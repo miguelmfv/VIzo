@@ -6,6 +6,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import '../../shared/themes/app_theme.dart';
+import '../../shared/widgets/app_alert.dart';
 import '../face_analysis/face_analysis_exception.dart';
 import 'camera_view_model.dart';
 import 'widgets/camera_controls.dart';
@@ -32,6 +33,14 @@ class _CameraPageState extends State<CameraPage> {
 
   bool _sentSomething = false;
 
+  /// Popup central aberto por esta tela, quando houver.
+  ///
+  /// O `Overlay` do `Navigator` fica **acima** das rotas, logo um aviso
+  /// aberto aqui NÃO morre quando a tela sai da pilha: ele ficaria
+  /// flutuando sobre a home. Por isso a tela guarda o handle e o descarta
+  /// ao sair.
+  AppAlertHandle? _alert;
+
   @override
   void initState() {
     super.initState();
@@ -51,6 +60,9 @@ class _CameraPageState extends State<CameraPage> {
 
   @override
   void dispose() {
+    // Cobre também a saída pelo botão de voltar do sistema, que fecha a
+    // rota sem passar pelo _close().
+    _alert?.dismiss();
     _viewModel.dispose();
 
     // Restaura UI ao sair
@@ -69,29 +81,41 @@ class _CameraPageState extends State<CameraPage> {
   // guardas, então os dois disputavam o controller — abrir e fechar a câmera
   // em sequência no mesmo evento de ciclo de vida.
 
+  /// Mostra um aviso no popup central (D-26). O `SnackBar` saiu desta tela.
+  ///
+  /// `duration: null` significa sem anel e sem contagem: o aviso fica até o
+  /// usuário agir. É o caso da D-29, a falha de envio.
+  ///
+  /// Um `show` novo substitui o aviso anterior — o mesmo efeito que o
+  /// `hideCurrentSnackBar()` tinha aqui antes.
   void _showMessage(
     String text, {
-    bool isError = false,
-    SnackBarAction? action,
+    AppAlertKind kind = AppAlertKind.info,
+    Duration? duration = AppAlert.defaultDuration,
+    String? actionLabel,
+    VoidCallback? onAction,
   }) {
+    // A guarda tem de ficar: o aviso do stream chega por
+    // `addPostFrameCallback`, e `AppAlert.show` precisa de um `context` vivo
+    // para encontrar o `Overlay`.
     if (!mounted) return;
 
-    final messenger = ScaffoldMessenger.of(context);
-    messenger.hideCurrentSnackBar();
-    messenger.showSnackBar(
-      SnackBar(
-        content: Text(text),
-        backgroundColor: isError ? AppColors.error : AppColors.card,
-        behavior: SnackBarBehavior.floating,
-        duration: action == null
-            ? const Duration(seconds: 3)
-            : const Duration(seconds: 8),
-        action: action,
-      ),
+    _alert = AppAlert.show(
+      context,
+      text,
+      kind: kind,
+      duration: duration,
+      actionLabel: actionLabel,
+      onAction: onAction,
     );
   }
 
-  void _close() => Navigator.of(context).pop(_sentSomething);
+  void _close() {
+    // Ver o dartdoc de `_alert`: sem isto, um aviso aberto sobreviveria ao
+    // `pop` e apareceria por cima da home.
+    _alert?.dismiss();
+    Navigator.of(context).pop(_sentSomething);
+  }
 
   Future<void> _handleCapture() async {
     HapticFeedback.mediumImpact();
@@ -108,7 +132,10 @@ class _CameraPageState extends State<CameraPage> {
       if (!mounted) return;
 
       if (result == null) {
-        _showMessage('Não foi possível analisar a foto.', isError: true);
+        _showMessage(
+          'Não foi possível analisar a foto.',
+          kind: AppAlertKind.error,
+        );
         return;
       }
 
@@ -121,7 +148,7 @@ class _CameraPageState extends State<CameraPage> {
     } on FaceAnalysisException catch (e) {
       // Mensagem em português já vem pronta no enum, junto da constante.
       if (!mounted) return;
-      _showMessage(e.failure.userMessage, isError: true);
+      _showMessage(e.failure.userMessage, kind: AppAlertKind.error);
     } finally {
       // A imagem nunca é enviada (é o princípio central do projeto) e a
       // análise já terminou, então o arquivo temporário do plugin não tem
@@ -139,7 +166,29 @@ class _CameraPageState extends State<CameraPage> {
 
     if (sent) {
       _sentSomething = true;
-      _showMessage('Captura enviada.');
+
+      // D-30: o aviso de sucesso fica ~1,5 s na tela e SÓ DEPOIS a tela
+      // fecha. Antes o `_close()` era imediato e o aviso nem aparecia.
+      const visible = Duration(milliseconds: 1500);
+      _showMessage(
+        'Captura enviada.',
+        kind: AppAlertKind.success,
+        duration: visible,
+      );
+      await Future<void>.delayed(visible);
+      if (!mounted) return;
+
+      // Antes o fecho era imediato e nada podia acontecer no meio. Agora há
+      // 1,5 s de janela: um toque dispensa o aviso (D-27) e libera o botão,
+      // então o usuário pode ter começado outra captura nesse intervalo.
+      // Fechar a tela por baixo dele seria pior que adiar o fecho — quando a
+      // próxima captura terminar, este mesmo caminho fecha, e o
+      // `_sentSomething` já está `true`.
+      if (_viewModel.isCapturing ||
+          _viewModel.isAnalyzing ||
+          _viewModel.isSubmitting) {
+        return;
+      }
 
       // Volta para a home, que recarrega o histórico.
       _close();
@@ -149,14 +198,22 @@ class _CameraPageState extends State<CameraPage> {
     final failure = _viewModel.submitError?.failure;
     _showMessage(
       failure?.userMessage ?? 'Não foi possível enviar a captura.',
-      isError: true,
-      action: SnackBarAction(
-        label: 'Tentar de novo',
-        textColor: AppColors.textPrimary,
-        onPressed: () {
-          if (_viewModel.hasPendingCapture) _submit();
-        },
-      ),
+      kind: AppAlertKind.error,
+      // D-29: sem anel e sem contagem. Perder este botão num timeout de 5 s
+      // seria perder uma medição que já foi feita.
+      duration: null,
+      actionLabel: 'Tentar de novo',
+      onAction: () {
+        if (_viewModel.hasPendingCapture) {
+          // `_submit` mostra o próximo aviso, que substitui este.
+          _submit();
+        } else {
+          // Sem payload pendente não há o que reenviar. Como este aviso não
+          // tem timer, um botão inerte deixaria o popup preso na tela — o
+          // `SnackBarAction` antigo fechava o aviso ao ser tocado.
+          _alert?.dismiss();
+        }
+      },
     );
   }
 
@@ -178,14 +235,21 @@ class _CameraPageState extends State<CameraPage> {
         child: StreamBuilder<CameraMessage>(
           stream: _messages,
           builder: (context, snapshot) {
-            // O stream carrega avisos pontuais do ViewModel. Mostrar o
-            // SnackBar durante o build não é permitido, então vai para
-            // depois do frame.
+            // O stream carrega avisos pontuais do ViewModel. Nem o
+            // `SnackBar` antigo nem o popup podem ser inseridos durante o
+            // build, então o aviso vai para depois do frame. As linhas
+            // abaixo ficam como estavam: mudou o destino do aviso, não o
+            // caminho por onde ele chega.
             final message = snapshot.data;
             if (message != null &&
                 snapshot.connectionState == ConnectionState.active) {
               WidgetsBinding.instance.addPostFrameCallback((_) {
-                _showMessage(message.text, isError: message.isError);
+                _showMessage(
+                  message.text,
+                  kind: message.isError
+                      ? AppAlertKind.error
+                      : AppAlertKind.info,
+                );
               });
             }
 
