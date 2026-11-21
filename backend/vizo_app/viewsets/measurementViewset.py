@@ -13,7 +13,10 @@ from vizo_app.recommendationEngine import (
 )
 from vizo_app.recommendationService import criar_recomendacao, recomendacao_de
 from vizo_app.serializers.measurementSerializer import MeasurementSerializer
-from vizo_app.serializers.measurementListSerializer import MeasurementListSerializer
+from vizo_app.serializers.measurementListSerializer import (
+    MeasurementListSerializer,
+    prefetch_do_resumo,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -70,6 +73,14 @@ class MeasurementViewSet(viewsets.ModelViewSet):
                 )
             except ValueError:
                 return queryset.none()
+        else:
+            # Mesma condição de `get_serializer_class`, de propósito: o
+            # prefetch existe para alimentar o resumo do card, que só o
+            # `MeasurementListSerializer` expõe. Amarrar os dois à mesma
+            # condição impede que um dia a lista saia sem o prefetch e volte
+            # a fazer uma consulta por linha, ou que o caminho por uuid pague
+            # uma consulta que não usa.
+            queryset = queryset.prefetch_related(prefetch_do_resumo())
 
         return queryset
 
