@@ -40,6 +40,19 @@ ALLOWED_HOSTS = [h.strip() for h in
 
 RECOMMENDATION_SERVICE_TOKEN = os.getenv('RECOMMENDATION_SERVICE_TOKEN', 'dev-token')
 
+# Caminho do .joblib do modelo de formato de rosto. Lido uma vez por worker em
+# vizo_app/apps.py:VizoAppConfig.ready(), nunca dentro da view (D-57).
+# `carregar()` nao tem caminho default de proposito, e esta setting tambem nao:
+# um default errado faria o recomendador falhar parecendo configurado.
+#
+#   vazia       -> recomendador DESLIGADO. O backend sobe, POST /measurement/
+#                  grava a medicao e responde 201 sem Recommendation (D-64).
+#   preenchida  -> o modelo e carregado na subida. Se o arquivo nao existir ou
+#                  for incompativel, o processo NAO sobe. Isso e deliberado:
+#                  um recomendador explicitamente habilitado que nao carrega e
+#                  defeito de implantacao, nao caso de fallback silencioso.
+VIZO_ROSTO_MODELO_PATH = os.getenv('VIZO_ROSTO_MODELO_PATH', '')
+
 CSRF_TRUSTED_ORIGINS = [o for o in os.getenv('DJANGO_CSRF_TRUSTED_ORIGINS', '').split(',') if o]
 SECURE_PROXY_SSL_HEADER = ('HTTP_X_FORWARDED_PROTO', 'https')
 

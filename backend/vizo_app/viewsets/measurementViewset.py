@@ -1,11 +1,21 @@
+import logging
 import uuid
 
 from rest_framework import viewsets, permissions, status
 from rest_framework.response import Response
 
 from vizo_app.models import Measurement
+from vizo_app.recommendationEngine import (
+    DefeitoDeImplantacao,
+    EntradaRecusada,
+    RecomendadorIndisponivel,
+    recomendar_medicao,
+)
+from vizo_app.recommendationService import criar_recomendacao, recomendacao_de
 from vizo_app.serializers.measurementSerializer import MeasurementSerializer
 from vizo_app.serializers.measurementListSerializer import MeasurementListSerializer
+
+logger = logging.getLogger(__name__)
 
 
 class MeasurementViewSet(viewsets.ModelViewSet):
@@ -19,6 +29,9 @@ class MeasurementViewSet(viewsets.ModelViewSet):
     queryset também é o comportamento desejado em termos de privacidade —
     acessar o UUID de outro titular devolve 404, não 403, e portanto não
     confirma a existência daquele registro.
+
+    O `create` grava a medição e **depois** chama o algoritmo recomendador
+    (D-57). A semântica dessa segunda etapa está em `_recomendar`.
     """
 
     permission_classes = [permissions.IsAuthenticated]
@@ -67,9 +80,116 @@ class MeasurementViewSet(viewsets.ModelViewSet):
         measurement = serializer.save()
         created = serializer.created
 
-        response_serializer = self.get_serializer(measurement)
+        # A medição está gravada e commitada aqui. Nada abaixo desta linha pode
+        # desfazê-la (D-64): a captura biométrica é irrepetível, a recomendação
+        # é recalculável. Por isso a recomendação NÃO compartilha transação com
+        # a medição, e por isso `_recomendar` nunca propaga exceção.
+        falha = self._recomendar(measurement)
 
-        return Response(
-            response_serializer.data,
-            status=status.HTTP_201_CREATED if created else status.HTTP_200_OK,
-        )
+        response_serializer = self.get_serializer(measurement)
+        codigo_ok = status.HTTP_201_CREATED if created else status.HTTP_200_OK
+
+        if falha is None:
+            return Response(response_serializer.data, status=codigo_ok)
+
+        # A medição foi mantida; o corpo diz isso explicitamente para que o
+        # cliente não leia um 4xx/5xx como "não gravou" e reenvie para sempre.
+        corpo = {
+            "error": True,
+            "code": falha["code"],
+            "message": falha["message"],
+            "measurement_saved": True,
+            "measurement": response_serializer.data,
+        }
+        return Response(corpo, status=falha["status"])
+
+    def _recomendar(self, measurement):
+        """Roda o recomendador para uma medição já gravada.
+
+        Returns:
+            `None` quando não há nada a reportar ao cliente — ou a recomendação
+            foi gravada, ou já existia, ou o recomendador está simplesmente
+            indisponível no ambiente (caso em que a resposta é o 201/200
+            normal, sem recomendação, por D-64). Caso contrário, um dict com
+            `status`, `code` e `message` para compor a resposta de erro.
+
+        Esta função **não** levanta. Toda exceção é classificada ou registrada.
+
+        Idempotência: a recomendação só é tentada quando ainda não existe
+        nenhuma para esta medição, então um POST repetido nunca gera uma
+        segunda `Recommendation`. Quando ainda não existe — inclusive porque
+        uma tentativa anterior falhou — ela é tentada de novo, de propósito: a
+        recomendação é recalculável e vale se autocorrigir quando o ambiente
+        passar a estar completo.
+        """
+        if recomendacao_de(measurement) is not None:
+            return None
+
+        try:
+            contrato = recomendar_medicao(measurement)
+        except EntradaRecusada as exc:
+            # Culpa do dado que chegou: contorno faltando, contagem de pontos
+            # errada ou feature não finita. A mensagem do pacote de análise já
+            # nomeia o que falta e, no caso de feature não finita, qual feature
+            # é a culpada (D-56).
+            logger.warning(
+                "Recomendador recusou a measurement %s (%s): %s",
+                measurement.pk, exc.origem, exc,
+            )
+            return {
+                "status": status.HTTP_400_BAD_REQUEST,
+                "code": exc.codigo,
+                "message": str(exc),
+            }
+        except DefeitoDeImplantacao as exc:
+            # Culpa do servidor: modelo incompatível, features que não casam
+            # com o treino, formato de rosto sem regra, Format não semeado ou
+            # contrato violado. Não se conserta pedindo nova captura.
+            logger.exception(
+                "Defeito de implantação ao recomendar a measurement %s (%s)",
+                measurement.pk, exc.origem,
+            )
+            return {
+                "status": status.HTTP_500_INTERNAL_SERVER_ERROR,
+                "code": exc.codigo,
+                "message": str(exc),
+            }
+        except RecomendadorIndisponivel as exc:
+            # O ambiente não tem o pacote ou o modelo. Não é falha desta
+            # requisição: a medição está gravada e a resposta é o 201/200
+            # normal, sem recomendação (D-64).
+            logger.warning(
+                "Recomendador indisponível; measurement %s gravada sem "
+                "recomendação: %s",
+                measurement.pk, exc,
+            )
+            return None
+        except Exception:
+            # Qualquer coisa não prevista. A medição continua gravada.
+            logger.exception(
+                "Erro inesperado no recomendador; measurement %s gravada sem "
+                "recomendação",
+                measurement.pk,
+            )
+            return None
+
+        try:
+            criar_recomendacao(measurement, contrato)
+        except DefeitoDeImplantacao as exc:
+            logger.exception(
+                "Não foi possível gravar a Recommendation da measurement %s",
+                measurement.pk,
+            )
+            return {
+                "status": status.HTTP_500_INTERNAL_SERVER_ERROR,
+                "code": exc.codigo,
+                "message": str(exc),
+            }
+        except Exception:
+            logger.exception(
+                "Erro inesperado ao gravar a Recommendation da measurement %s",
+                measurement.pk,
+            )
+            return None
+
+        return None

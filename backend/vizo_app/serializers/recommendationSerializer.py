@@ -8,7 +8,18 @@ from vizo_app.serializers.measurementSerializer import MeasurementSerializer
 
 class RecommendationSerializer(serializers.ModelSerializer):
     """Serializer de leitura. Usado em list/retrieve — expõe format e frames
-    já resolvidos, sem o cliente precisar de chamadas extras."""
+    já resolvidos, sem o cliente precisar de chamadas extras.
+
+    `face_shape` e `frame_ranking` são **vocabulários diferentes** e não devem
+    ser lidos como um só (ver a docstring do model):
+
+    - `face_shape` é formato de **rosto**, um dos 4;
+    - `frame_ranking` é formato de **armação**, lista ordenada de
+      `{"posicao", "formato"}`, de tamanho **variável** (3 a 6). Quem consumir
+      isto não pode assumir 7 entradas nem tamanho fixo.
+
+    Nenhum campo traz probabilidade, confiança ou margem (D-66).
+    """
 
     recommended_format = FormatSerializer(read_only=True)
     recommended_frames = EyeglassFrameSerializer(many=True, read_only=True)
@@ -17,8 +28,13 @@ class RecommendationSerializer(serializers.ModelSerializer):
     class Meta:
         model = Recommendation
         fields = [
-            'id', 'recommendation_uuid', 'measurement',
+            'id', 'recommendation_uuid', 'created_at', 'measurement',
+            'face_shape', 'frame_ranking', 'advisory', 'rules_version',
             'recommended_format', 'recommended_frames',
+        ]
+        read_only_fields = [
+            'id', 'recommendation_uuid', 'created_at',
+            'face_shape', 'frame_ranking', 'advisory', 'rules_version',
         ]
 
 
