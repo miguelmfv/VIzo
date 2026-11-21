@@ -21,6 +21,7 @@ import '../../core/network/api_client.dart';
 import '../../core/network/api_endpoints.dart';
 import '../../core/network/api_exception.dart';
 import '../models/measurement_detail.dart';
+import '../models/recommendation.dart';
 import '../models/measurement_summary.dart';
 
 abstract class MeasurementRepository {
@@ -29,6 +30,24 @@ abstract class MeasurementRepository {
 
   /// Medição completa, buscada pelo `client_capture_id`.
   Future<Measurement> getMeasurementDetail(String clientCaptureId);
+
+  /// Recomendacao da medicao, buscada pelo mesmo `client_capture_id`.
+  ///
+  /// Devolve `null` quando NAO EXISTE recomendacao para aquela medicao.
+  ///
+  /// Quem chama tem de tratar `null` e tambem a EXCECAO: hoje o backend
+  /// responde **500** para medicao sem recomendacao, e nao 404 nem lista
+  /// vazia. O `get_queryset` do `RecommendationMeasurementViewSet` devolve um
+  /// `Response` do DRF de dentro do metodo quando o queryset esta vazio, e
+  /// entao o `list()` chama `filter_queryset()` nesse `Response` e estoura.
+  /// Isto esta registrado como divida de backend e NAO foi consertado aqui
+  /// (territorio de outro agente, e o arquivo tem pendencia com o autor).
+  ///
+  /// O repositorio nao esconde a falha: ele relata a verdade e lanca. Quem
+  /// decide degradar e o ViewModel (D-75), porque a tela de medicao nao pode
+  /// quebrar so porque a recomendacao nao existe -- e isso continua valendo
+  /// depois de o bug do 500 ser consertado.
+  Future<Recommendation?> getRecommendation(String clientCaptureId);
 
   /// Envia a captura.
   ///
@@ -84,6 +103,33 @@ class ApiMeasurementRepository implements MeasurementRepository {
   }
 
   @override
+  Future<Recommendation?> getRecommendation(String clientCaptureId) async {
+    final data = await apiClient.get(
+      ApiEndpoints.receberRecomendacao,
+      queryParameters: {ApiEndpoints.filtroUuid: clientCaptureId},
+    );
+
+    // Mesmo `_extractList` da busca de medição: a resposta pode vir como
+    // lista crua ou no envelope paginado do DRF, que é o formato em uso hoje
+    // (`LimitOffsetPagination`, `PAGE_SIZE = 100`, global).
+    final rawList = _extractList(data);
+    if (rawList.isEmpty) return null;
+
+    final primeiro = rawList.first;
+    if (primeiro is! Map<String, dynamic>) return null;
+
+    // Não filtro por `client_capture_id` aqui: o próprio backend filtra por
+    // `measurement__client_capture_id`, então a lista só traz recomendação
+    // daquela medição. Se vier mais de uma — e pode, porque
+    // `Recommendation.measurement` é FK comum e NÃO OneToOne, nada no banco
+    // impede duas linhas para a mesma medição — a primeira é a de menor
+    // `id`, que é exatamente a que o backend trata como válida na
+    // idempotência do POST (`recomendacao_de()` faz `order_by("id").first()`).
+    return Recommendation.fromJson(primeiro);
+  }
+
+
+  @override
   Future<void> createMeasurement(CapturePayload payload) async {
     // `apiClient.post` já traduz DioException em ApiException com
     // ApiFailure semântico (timeout, noConnection, unauthorized,
@@ -109,6 +155,122 @@ class ApiMeasurementRepository implements MeasurementRepository {
 
 /// Dados fake pra testar as telas sem depender do backend
 /// (`--dart-define=USE_FAKE_API=true`).
+/// `advisory` do backend, COPIADO VERBATIM de `AVISO_RASCUNHO` em
+/// `facial_metrics_analisys/src/vizo_rosto/visagismo.py`. Está sem acento
+/// porque a origem está sem acento — é texto do servidor, e a fixture mente
+/// se "melhorar" o que o servidor manda.
+const String _kAdvisoryFixture =
+    'Recomendacao baseada em regras de visagismo declaradas, nao aprendidas dos '
+    'dados deste projeto. A tabela de regras e um rascunho ainda nao revisado pelo '
+    'autor, construida a partir de guias de optometria e de otica que se declaram '
+    'orientacao e nao regra. Este trabalho nao encontrou relacao estatisticamente '
+    'detectavel entre formato de rosto e a armacao que as pessoas usam (p = 0,176), '
+    'portanto esta sugestao e um criterio estetico declarado, nao uma previsao.';
+
+/// JSON cru de recomendação, por `client_capture_id`, para verificar a tela
+/// sem backend (`--dart-define=USE_FAKE_API=true`).
+///
+/// É JSON CRU de propósito, e não objeto `Recommendation` já montado: assim a
+/// fixture atravessa o MESMO `Recommendation.fromJson` que o backend real vai
+/// atravessar, e o parser fica exercitado em vez de contornado.
+///
+/// Os rankings abaixo são os das 4 regras de `visagismo.py` — conferidos um a
+/// um contra `REGRAS`, inclusive os tamanhos (quadrado 4, redondo 4, oval 6,
+/// diamante 3, nunca 7). `coracao` não aparece em nenhum, porque nenhuma
+/// fonte o recomenda para formato de rosto algum.
+final Map<String, Map<String, dynamic>> _kRecomendacoesFixture = {
+  // Rosto quadrado — a regra melhor fundamentada da tabela.
+  '94fa4826-52fa-47be-965c-9a7baba63827': {
+    'recommendation_uuid': 'f1000000-0000-4000-8000-000000000001',
+    'created_at': '2026-11-21T01:00:00Z',
+    'face_shape': 'quadrado',
+    'frame_ranking': [
+      {'posicao': 1, 'formato': 'redondo'},
+      {'posicao': 2, 'formato': 'ovalado'},
+      {'posicao': 3, 'formato': 'aviador'},
+      {'posicao': 4, 'formato': 'gatinho'},
+    ],
+    'advisory': _kAdvisoryFixture,
+    'rules_version': null,
+    'recommended_format': {'id': 3, 'name': 'redondo'},
+    'recommended_frames': <dynamic>[],
+  },
+  // Rosto redondo. O ranking vem DESORDENADO aqui de propósito, para provar
+  // que a tela ordena por `posicao` e não pela ordem de chegada.
+  'c1b2a3d4-52fa-47be-965c-9a7baba63827': {
+    'recommendation_uuid': 'f1000000-0000-4000-8000-000000000002',
+    'created_at': '2026-11-20T22:00:00Z',
+    'face_shape': 'redondo',
+    'frame_ranking': [
+      {'posicao': 3, 'formato': 'gatinho'},
+      {'posicao': 1, 'formato': 'retangular'},
+      {'posicao': 4, 'formato': 'ovalado'},
+      {'posicao': 2, 'formato': 'quadrado'},
+    ],
+    'advisory': _kAdvisoryFixture,
+    'rules_version': null,
+    'recommended_format': {'id': 1, 'name': 'retangular'},
+    'recommended_frames': <dynamic>[],
+  },
+  // Rosto oval — o ranking MAIS LONGO, 6 entradas.
+  '0a000000-0000-4000-8000-00000000000a': {
+    'recommendation_uuid': 'f1000000-0000-4000-8000-000000000003',
+    'created_at': '2026-11-20T20:00:00Z',
+    'face_shape': 'oval',
+    'frame_ranking': [
+      {'posicao': 1, 'formato': 'quadrado'},
+      {'posicao': 2, 'formato': 'retangular'},
+      {'posicao': 3, 'formato': 'gatinho'},
+      {'posicao': 4, 'formato': 'aviador'},
+      {'posicao': 5, 'formato': 'ovalado'},
+      {'posicao': 6, 'formato': 'redondo'},
+    ],
+    'advisory': _kAdvisoryFixture,
+    'rules_version': null,
+    'recommended_format': {'id': 2, 'name': 'quadrado'},
+    'recommended_frames': <dynamic>[],
+  },
+  // Rosto diamante — o ranking MAIS CURTO, 3 entradas, e o caso frágil da
+  // tabela: a fonte mais crível (F1) não cobre rosto diamante.
+  '0b000000-0000-4000-8000-00000000000b': {
+    'recommendation_uuid': 'f1000000-0000-4000-8000-000000000004',
+    'created_at': '2026-11-20T18:00:00Z',
+    'face_shape': 'diamante',
+    'frame_ranking': [
+      {'posicao': 1, 'formato': 'ovalado'},
+      {'posicao': 2, 'formato': 'gatinho'},
+      {'posicao': 3, 'formato': 'retangular'},
+    ],
+    'advisory': _kAdvisoryFixture,
+    'rules_version': null,
+    'recommended_format': {'id': 4, 'name': 'ovalado'},
+    'recommended_frames': <dynamic>[],
+  },
+  // Recommendation que EXISTE e não tem conteúdo utilizável: `face_shape`
+  // vazio e `frame_ranking` vazio. NÃO é hipótese — há duas linhas assim no
+  // banco real (18/09 e 08/11), criadas por um caminho que não é o
+  // recomendador. A tela tem de manter 'ainda não calculado' e NÃO mostrar o
+  // botão (D-75).
+  '0c000000-0000-4000-8000-00000000000c': {
+    'recommendation_uuid': 'f1000000-0000-4000-8000-000000000005',
+    'created_at': '2026-09-18T12:00:00Z',
+    'face_shape': '',
+    'frame_ranking': <dynamic>[],
+    'advisory': '',
+    'rules_version': null,
+    'recommended_format': {'id': 3, 'name': 'redondo'},
+    'recommended_frames': <dynamic>[],
+  },
+};
+
+/// Medição cuja busca de recomendação FALHA, para exercitar o caminho do erro.
+///
+/// Hoje o backend responde **500** para medição sem recomendação (o
+/// `get_queryset` devolve um `Response` de dentro do método e o `list()`
+/// estoura em cima dele). A tela tem de degradar em silêncio, igual ao caso
+/// de não existir recomendação — e não mostrar erro nem quebrar a medição.
+const String _kUuidQueFalha = '0d000000-0000-4000-8000-00000000000d';
+
 class MockMeasurementRepository implements MeasurementRepository {
   /// Capturas "enviadas" nesta execução, para que o envio tenha efeito
   /// visível no histórico e o fluxo completo possa ser demonstrado sem
@@ -308,6 +470,30 @@ class MockMeasurementRepository implements MeasurementRepository {
         userName: 'Usuário Demo',
         capturedAt: now.subtract(const Duration(days: 1, hours: 3)),
       ),
+      // Cards das fixtures de recomendação. O `userName` diz qual caso cada
+      // um é, para que a tela de histórico sirva de índice na verificação:
+      // sem isso, seis cards iguais e a única forma de saber em qual se tocou
+      // é adivinhar.
+      MeasurementSummary(
+        clientCaptureId: '0a000000-0000-4000-8000-00000000000a',
+        userName: 'FIXTURE rosto oval (6 armações)',
+        capturedAt: now.subtract(const Duration(days: 2)),
+      ),
+      MeasurementSummary(
+        clientCaptureId: '0b000000-0000-4000-8000-00000000000b',
+        userName: 'FIXTURE rosto diamante (3 armações)',
+        capturedAt: now.subtract(const Duration(days: 3)),
+      ),
+      MeasurementSummary(
+        clientCaptureId: '0c000000-0000-4000-8000-00000000000c',
+        userName: 'FIXTURE recomendação vazia (D-75)',
+        capturedAt: now.subtract(const Duration(days: 4)),
+      ),
+      MeasurementSummary(
+        clientCaptureId: _kUuidQueFalha,
+        userName: 'FIXTURE erro 500 na recomendação (D-75)',
+        capturedAt: now.subtract(const Duration(days: 5)),
+      ),
     ];
   }
 
@@ -315,6 +501,29 @@ class MockMeasurementRepository implements MeasurementRepository {
   Future<Measurement> getMeasurementDetail(String clientCaptureId) async {
     await Future.delayed(const Duration(milliseconds: 400));
     return _buildFake(clientCaptureId);
+  }
+
+  @override
+  Future<Recommendation?> getRecommendation(String clientCaptureId) async {
+    await Future.delayed(const Duration(milliseconds: 250));
+
+    // Imita o 500 que o backend dá hoje para medição sem recomendação. Lança
+    // ApiException de servidor, e não um erro genérico, porque é isso que o
+    // `ApiClient` produziria: o ViewModel tem de degradar em silêncio.
+    if (clientCaptureId == _kUuidQueFalha) {
+      throw const ApiException(
+        ApiFailure.server,
+        statusCode: 500,
+        details: 'Fixture: imita o 500 de medição sem recomendação.',
+      );
+    }
+
+    final json = _kRecomendacoesFixture[clientCaptureId];
+    // Capturas enviadas nesta execução não têm recomendação: o recomendador
+    // não roda no mock. É o caminho "não existe recomendação" de D-75.
+    if (json == null) return null;
+
+    return Recommendation.fromJson(json);
   }
 
   @override

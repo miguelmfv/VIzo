@@ -8,6 +8,7 @@ import '../../shared/themes/app_theme.dart';
 import '../../shared/widgets/app_navigation_bar.dart';
 import 'measurement_detail_view_model.dart';
 import 'widgets/face_landmarks_sketch.dart';
+import 'widgets/recommendation_sheet.dart';
 
 class MeasurementDetailScreen extends StatefulWidget {
   /// `client_capture_id` da medição — o mesmo UUID que o app gerou na
@@ -252,16 +253,23 @@ class _PhotoCard extends StatelessWidget {
 class _ResultCard extends StatelessWidget {
   final MeasurementDetailViewModel viewModel;
 
-  /// O backend ainda não gera recomendação — não existe serviço de decisão,
-  /// e `POST /recommendation/` só é acessível ao serviço interno. Os dois
-  /// campos ficam visíveis com placeholder, por decisão do autor do TCC, em
-  /// vez de serem removidos da tela.
+  /// Placeholder dos dois campos quando NÃO há recomendação utilizável.
+  ///
+  /// Continua existindo, e continua sendo o estado mais comum: medição feita
+  /// antes do recomendador, recomendação que falhou na busca, ou
+  /// `Recommendation` gravada com `face_shape` e `frame_ranking` vazios. São
+  /// os quatro caminhos de D-75, e em todos eles estes dois campos ficam
+  /// assim e o botão do popup não aparece.
   static const String _semRecomendacao = 'ainda não calculado';
 
   const _ResultCard({required this.viewModel});
 
   @override
   Widget build(BuildContext context) {
+    // `null` aqui significa "sem recomendação utilizável", e cobre os quatro
+    // caminhos de D-75 — o ViewModel já os colapsou todos em `null`.
+    final recomendacao = viewModel.recommendation;
+
     return Container(
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
@@ -272,15 +280,43 @@ class _ResultCard extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const _ResultLine(
+          _ResultLine(
             label: 'Formato do rosto:',
-            value: _semRecomendacao,
+            // Vocabulário de ROSTO.
+            value: recomendacao == null
+                ? _semRecomendacao
+                : rotuloDeRostoVisivel(recomendacao.faceShape),
           ),
           const SizedBox(height: 10),
-          const _ResultLine(
+          _ResultLine(
             label: 'Formato da armação recomendada:',
-            value: _semRecomendacao,
+            // Vocabulário de ARMAÇÃO, e é o PRIMEIRO do ranking — não o
+            // `recommended_format` do payload, que é redundante com ele. O
+            // ranking é a fonte da ordem, e `frameRanking` já está ordenado
+            // por `posicao`. `.first` é seguro aqui porque uma recomendação
+            // não-nula tem ranking não vazio por `temRecomendacaoUtilizavel`.
+            value: recomendacao == null
+                ? _semRecomendacao
+                : rotuloDeArmacaoVisivel(recomendacao.frameRanking.first.formato),
           ),
+
+          // O BOTÃO NOVO (D-71). Só aparece quando há recomendação utilizável
+          // (D-75). Não substitui o 'mostrar mais' logo abaixo: aquele expande
+          // as métricas da medição aqui mesmo, este abre o popup com o texto
+          // da recomendação. São duas coisas diferentes.
+          if (recomendacao != null) ...[
+            const SizedBox(height: 14),
+            SizedBox(
+              height: 46,
+              child: FilledButton.icon(
+                onPressed: () =>
+                    mostrarRecommendationSheet(context, recomendacao),
+                icon: const Icon(Icons.visibility_outlined, size: 18),
+                label: const Text(kRecomendacaoBotaoAbrir),
+              ),
+            ),
+          ],
+
           const SizedBox(height: 14),
           GestureDetector(
             onTap: viewModel.toggleExpanded,

@@ -21,6 +21,21 @@ class ApiEndpoints {
   /// valor e elimina a classe de bug, não só este caso.
   static const String filtroUuid = 'uuid';
 
+  // -- Recomendacao -------------------------------------------
+
+  /// Recomendacao de uma medicao, buscada pelo MESMO `client_capture_id` da
+  /// medicao (`?uuid=<client_capture_id>`), e nao pelo `recommendation_uuid`.
+  ///
+  /// E um `ReadOnlyModelViewSet` registrado no `DefaultRouter`, entao o
+  /// `?uuid=` cai na acao LIST -- e a LIST e paginada: `core/settings.py`
+  /// define `LimitOffsetPagination` com `PAGE_SIZE = 100` GLOBALMENTE. A
+  /// resposta real e o envelope `{count, next, previous, results: [...]}`, e
+  /// NAO o objeto unico. Quem consumir precisa desembrulhar: o
+  /// `ApiMeasurementRepository` ja tem `_extractList` para isso, e e para
+  /// reusar aquele, nao escrever um segundo extrator.
+  static const String receberRecomendacao =
+      '${baseUrl}recommendation-measurement/';
+
   // ── Autenticação ───────────────────────────────────────────
   //
   // Os endpoints de token ficam na RAIZ, fora de /api/v1/ (confirmado com o
