@@ -40,18 +40,27 @@ ALLOWED_HOSTS = [h.strip() for h in
 
 RECOMMENDATION_SERVICE_TOKEN = os.getenv('RECOMMENDATION_SERVICE_TOKEN', 'dev-token')
 
-# Caminho do .joblib do modelo de formato de rosto. Lido uma vez por worker em
+# Caminhos dos dois .joblib da cadeia do recomendador (D-79): formato de rosto
+# e, com as probabilidades dele, formato de armacao. Lidos uma vez por worker em
 # vizo_app/apps.py:VizoAppConfig.ready(), nunca dentro da view (D-57).
-# `carregar()` nao tem caminho default de proposito, e esta setting tambem nao:
-# um default errado faria o recomendador falhar parecendo configurado.
 #
-#   vazia       -> recomendador DESLIGADO. O backend sobe, POST /measurement/
-#                  grava a medicao e responde 201 sem Recommendation (D-64).
-#   preenchida  -> o modelo e carregado na subida. Se o arquivo nao existir ou
-#                  for incompativel, o processo NAO sobe. Isso e deliberado:
-#                  um recomendador explicitamente habilitado que nao carrega e
-#                  defeito de implantacao, nao caso de fallback silencioso.
+# Default vazio nos dois, de proposito (D-88): um default errado faria o
+# recomendador falhar parecendo configurado. Os artefatos moram em
+# backend/modelos/ desde D-86, mas o recomendador nao liga sozinho.
+#
+#   as duas vazias      -> recomendador DESLIGADO. O backend sobe, POST
+#                          /measurement/ grava a medicao e responde 201 sem
+#                          Recommendation (D-64).
+#   as duas preenchidas -> os dois artefatos sao carregados na subida; se algum
+#                          nao existir ou for incompativel, o processo NAO
+#                          sobe. Deliberado: recomendador explicitamente
+#                          habilitado que nao carrega e defeito de
+#                          implantacao, nao caso de fallback silencioso.
+#   so uma preenchida   -> ImproperlyConfigured, e o processo NAO sobe. Meio
+#                          recomendador nao existe: a segunda etapa de D-79 nao
+#                          e opcional.
 VIZO_ROSTO_MODELO_PATH = os.getenv('VIZO_ROSTO_MODELO_PATH', '')
+VIZO_ARMACAO_MODELO_PATH = os.getenv('VIZO_ARMACAO_MODELO_PATH', '')
 
 CSRF_TRUSTED_ORIGINS = [o for o in os.getenv('DJANGO_CSRF_TRUSTED_ORIGINS', '').split(',') if o]
 SECURE_PROXY_SSL_HEADER = ('HTTP_X_FORWARDED_PROTO', 'https')

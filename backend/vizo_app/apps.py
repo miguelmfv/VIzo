@@ -10,23 +10,21 @@ class VizoAppConfig(AppConfig):
     name = 'vizo_app'
 
     def ready(self):
-        """Carrega o modelo de formato de rosto uma vez por processo.
+        """Carrega os dois artefatos do recomendador uma vez por processo.
 
-        Por que aqui e nao na view: medido pelo Sextante, `carregar()` custa
-        2185 ms (500 arvores) e o import do pacote outros 1196 ms. Dentro da
-        view, a primeira requisicao de cada worker pagaria isso por algo
-        imutavel. Com o modelo em memoria, recomendar custa 41 ms. O preco
-        aceito e que a subida de cada worker fica ~3,4 s mais lenta, e um
-        `gunicorn --workers 2` paga duas vezes, uma por worker.
+        Por que aqui e nao na view: carregar custa segundos e recomendar custa
+        centesimos (os numeros medidos estao no docstring de
+        `recommendationEngine`). Dentro da view, a primeira requisicao de cada
+        worker pagaria esse preco por algo imutavel.
 
-        Se `VIZO_ROSTO_MODELO_PATH` estiver preenchida e o carregamento
+        Se as settings de caminho estiverem preenchidas e o carregamento
         falhar, `carregar_modelo_no_startup` levanta `ImproperlyConfigured` e o
         processo **nao sobe** — de proposito. D-64 protege a medicao contra
         falha do recomendador, nao contra um backend que nao sobe.
 
         Os comandos de gerencia listados em `COMANDOS_QUE_NAO_SERVEM` ficam de
         fora. O motivo e concreto: `entrypoint.sh` roda `migrate` e
-        `collectstatic` antes do servidor, e um modelo ausente ali impediria
+        `collectstatic` antes do servidor, e um artefato ausente ali impediria
         aplicar justamente a migracao que conserta o banco. O servidor continua
         falhando alto na subida.
         """

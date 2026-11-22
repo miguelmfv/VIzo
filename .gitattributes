@@ -1,0 +1,27 @@
+# Este repositório é desenvolvido no Windows (core.autocrlf=true), mas o
+# backend roda em container Linux com o diretório ./backend montado por
+# volume. Arquivos que o container executa ou interpreta precisam chegar lá
+# com LF, senão:
+#
+#   - entrypoint.sh com CRLF -> o shebang vira "#!/bin/sh\r" e o container
+#     morre com "exec ./entrypoint.sh: no such file or directory";
+#   - .env com CRLF -> o \r pode entrar no fim do valor lido pelo env_file
+#     do compose (DB_HOST="db\r"), quebrando a conexão com o MySQL.
+#
+# Sem estas regras, corrigir as quebras de linha na working copy não resolve:
+# o próximo checkout/clone no Windows reintroduz CRLF.
+
+*.sh text eol=lf
+.env text eol=lf
+entrypoint.sh text eol=lf
+
+# Os artefatos de modelo (backend/modelos/*.joblib, D-86) são binários. Sem
+# esta linha, o core.autocrlf=true deste ambiente pode fazer o git tratar um
+# .joblib como texto e converter sequências de fim de linha dentro do pickle,
+# corrompendo-o num checkout futuro. O sintoma apareceria longe daqui — modelo
+# que não desserializa —, e não como erro de git.
+#
+# A heurística de NUL byte do git acerta nestes dois arquivos (medido: o
+# sha256 do disco é igual ao do blob commitado). Esta linha troca a heurística
+# por garantia, para estes artefatos e os futuros.
+*.joblib binary
