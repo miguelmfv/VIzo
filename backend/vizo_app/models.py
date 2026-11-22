@@ -134,9 +134,18 @@ class Recommendation(models.Model):
     )
 
     # Ranking de formatos de armação (D-59), lista ordenada de objetos
-    # `{"posicao": int, "formato": str}` (D-62). Tamanho **variável**, de 3 a 6
-    # entradas conforme o formato de rosto: não assuma 7 nem tamanho fixo.
-    # `coracao` nunca aparece aqui, porque nenhuma fonte o recomenda (D-44).
+    # `{"posicao": int, "formato": str}` (D-62). São **3** entradas (D-84), e
+    # não um tamanho que dependa do formato de rosto: o backend não passa
+    # `n_recomendados`, então vale o `N_RECOMENDADOS_PADRAO` do pacote, cortado
+    # por `min(n_recomendados, classes do artefato)`. O complemento que o app
+    # exibe como "não combinam" tem, por consequência, 4 formatos.
+    #
+    # `coracao` **pode** aparecer aqui. Ele é uma das 7 classes que o
+    # classificador de armação ranqueia (D-81) e nada o filtra no caminho do
+    # contrato. O que valia antes era D-44, sobre a tabela de visagismo, que
+    # D-79 tirou do caminho de execução. Não quebra a gravação: a migração
+    # 0008 semeia as 7 linhas de `Format`, `coracao` inclusive, então
+    # `_resolver_format` resolve sem 500.
     frame_ranking = models.JSONField(default=list, blank=True)
 
     # O aviso de que a tabela de visagismo é rascunho e de que este trabalho
@@ -145,29 +154,36 @@ class Recommendation(models.Model):
     # fique só no código-fonte do pacote de análise.
     advisory = models.TextField(blank=True, default="")
 
-    # Versao da TABELA DE REGRAS de visagismo que produziu este ranking.
-    # D-68, decisao provisoria do Maestro, pendente com o autor.
+    # Versao do que produziu este ranking. D-68, decisao provisoria do Maestro,
+    # ainda aberta com o autor: manter a coluna reservada ou derruba-la.
+    #
+    # O nome fala de "regras" por heranca da rodada 3, quando o ranking vinha
+    # de uma tabela de visagismo. D-79 tirou essa tabela do caminho de
+    # execucao: hoje o ranking vem de um classificador, e o que precisa de
+    # versao e o **artefato** -- qual .joblib ranqueou esta linha.
     #
     # Por que ela nao e `versao_contrato`: aquela versiona a FORMA do
-    # dicionario, que quebra alto (KeyError) se mudar. O que vai mudar de
-    # verdade e o CONTEUDO -- quando o autor revisar a tabela de visagismo
-    # (D-44 preve), o ranking gravado muda e `versao_contrato` continua 1. Sem
-    # esta coluna, recomendacoes de antes e de depois da revisao ficariam
+    # dicionario, que quebra alto (KeyError) se mudar, e por isso foi de 1 para
+    # 2 quando a forma mudou. O que muda sem a forma mudar e o artefato: um
+    # .joblib retreinado produz outro ranking com `versao_contrato` igual a 2.
+    # Sem esta coluna, recomendacoes de antes e de depois de um retreino ficam
     # indistinguiveis no banco, e e exatamente isso que se vai querer separar
     # na defesa.
     #
-    # NULO por enquanto, e o motivo e **ausencia de transporte**: o unico canal
-    # entre o pacote de analise e o backend e o dicionario do contrato (secao
-    # 4), e esse dicionario nao tem campo para carregar este valor. Nao e uma
-    # constante que falta do outro lado -- mesmo que ela existisse, nao haveria
+    # NULA por enquanto, e o motivo e **ausencia de transporte**. O artefato
+    # carrega a propria procedencia dentro de si (o dict `procedencia`: csv,
+    # linhas, grupos, folds, seed, treinado_em, versoes de sklearn e de python,
+    # decisoes, modelo escolhido), mas nada disso atravessa o contrato: o
+    # dicionario tem 5 chaves e nenhuma delas transporta este valor. Nao e uma
+    # constante que falta do outro lado -- ela existe e esta no .joblib; nao ha
     # por onde o valor chegar. Esta coluna e um **lugar reservado**, esperando
-    # um contrato v2 aditivo que o transporte.
+    # um contrato aditivo que o transporte.
     #
-    # Texto, e nao inteiro, de proposito: o valor vai ser derivado de um hash
-    # do conteudo da tabela de regras (sha256), nao um numero incrementado a
-    # mao -- um contador que alguem tem de lembrar de incrementar dessincroniza
-    # na primeira revisao, e coluna de versao que mente e pior que coluna nula.
-    # 64 caracteres cabem um sha256 hexadecimal inteiro, mesmo nao truncado.
+    # Texto, e nao inteiro, de proposito: um contador que alguem tem de lembrar
+    # de incrementar dessincroniza no primeiro retreino, e coluna de versao que
+    # mente e pior que coluna nula. 64 caracteres cabem um sha256 hexadecimal
+    # inteiro, que e o formato plausivel para identificar um artefato -- mas
+    # nada disso esta decidido, e esta tarefa nao decidiu.
     #
     # NULL aqui significa "nao se sabe", e e distinto de uma string vazia.
     rules_version = models.CharField(max_length=64, null=True, blank=True, default=None)
