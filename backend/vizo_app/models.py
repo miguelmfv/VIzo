@@ -148,10 +148,20 @@ class Recommendation(models.Model):
     # `_resolver_format` resolve sem 500.
     frame_ranking = models.JSONField(default=list, blank=True)
 
-    # O aviso de que a tabela de visagismo é rascunho e de que este trabalho
-    # não encontrou relação rosto->armação (p = 0,176). Viaja junto da
-    # recomendação e é armazenado de propósito (D-63), para que a ressalva não
-    # fique só no código-fonte do pacote de análise.
+    # A ressalva que viaja junto da recomendação. Desde D-79 ela é **montada**
+    # por `montar_aviso()` a partir do artefato em uso, e não é constante: diz
+    # que o ranking vem de dois classificadores em sequência, cita as acurácias
+    # medidas daquele `.joblib` (0,23 contra 0,24 de responder sempre o formato
+    # mais comum do catálogo; 0,60 de acerto numa lista de três contra 0,68 de
+    # uma lista fixa), registra que este trabalho não encontrou relação
+    # estatisticamente detectável entre formato de rosto e formato de armação
+    # (teste de permutação, p = 0,176) e pede que a lista seja tratada como
+    # sugestão, não como medida.
+    #
+    # Armazenar, em vez de renderizar na leitura, é o ponto de D-63: os números
+    # são os do artefato que produziu **esta** linha. Um `.joblib` retreinado
+    # monta outro aviso, e uma recomendação antiga exibindo os números novos
+    # seria afirmação falsa de procedência.
     advisory = models.TextField(blank=True, default="")
 
     # Versao do que produziu este ranking. D-68, decisao provisoria do Maestro,
