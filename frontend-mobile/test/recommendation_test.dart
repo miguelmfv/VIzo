@@ -11,6 +11,7 @@
 // Tambem fixa o que nao pode regredir em silencio: o tamanho variavel do
 // ranking, a ordenacao por `posicao` e o complemento dos nao recomendados.
 
+import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import 'package:face_app/core/network/api_exception.dart';
@@ -21,6 +22,7 @@ import 'package:face_app/data/repository/measurement_repository.dart';
 import 'package:face_app/features/measurements/capture_payload.dart';
 import 'package:face_app/features/measurements_detail/measurement_detail_view_model.dart';
 import 'package:face_app/features/measurements_detail/widgets/recommendation_sheet.dart';
+import 'package:face_app/shared/constants/formato_rotulos.dart';
 
 /// Repositorio controlado: a medicao sempre funciona, e a recomendacao faz o
 /// que o teste mandar. A medicao precisa funcionar para que o teste isole o
@@ -98,6 +100,41 @@ Future<MeasurementDetailViewModel> _carregar(_RepoDeTeste repo) async {
   );
   await vm.load();
   return vm;
+}
+
+/// Abre o sheet de verdade, pelo mesmo ponto de entrada que a tela usa.
+///
+/// A tela de teste e alta de proposito: o sheet rola, e um widget que nao foi
+/// construido nao e encontravel -- um teste que "nao acha" por estar fora da
+/// viewport mentiria.
+Future<void> _abrirSheet(
+  WidgetTester tester,
+  Recommendation recomendacao, {
+  String? textoDoAutor,
+}) async {
+  tester.view.physicalSize = const Size(400, 1600);
+  tester.view.devicePixelRatio = 1.0;
+  addTearDown(tester.view.resetPhysicalSize);
+  addTearDown(tester.view.resetDevicePixelRatio);
+
+  await tester.pumpWidget(MaterialApp(
+    home: Builder(
+      builder: (context) => Scaffold(
+        body: Center(
+          child: ElevatedButton(
+            onPressed: () => textoDoAutor == null
+                ? mostrarRecommendationSheet(context, recomendacao)
+                : mostrarRecommendationSheet(context, recomendacao,
+                    textoDoAutor: textoDoAutor),
+            child: const Text('abrir'),
+          ),
+        ),
+      ),
+    ),
+  ));
+
+  await tester.tap(find.text('abrir'));
+  await tester.pumpAndSettle();
 }
 
 void main() {
@@ -227,61 +264,42 @@ void main() {
     test('normaliza caixa e espaco do face_shape', () {
       final r = Recommendation.fromJson(_json(faceShape: '  Quadrado '));
       expect(r.faceShape, 'quadrado');
-      // E a chave normalizada tem de achar os textos chumbados.
-      expect(kPorQueCombina[r.faceShape], isNotNull);
     });
   });
 
   group('textos e vocabularios', () {
-    test('todo formato do ranking de cada rosto tem texto escrito', () {
-      // Se a tabela de visagismo ganhar formato novo, isto falha e avisa --
-      // em vez de o app mostrar o formato sem o porque.
-      const rankings = {
-        'quadrado': ['redondo', 'ovalado', 'aviador', 'gatinho'],
-        'redondo': ['retangular', 'quadrado', 'gatinho', 'ovalado'],
-        'oval': [
-          'quadrado',
-          'retangular',
-          'gatinho',
-          'aviador',
-          'ovalado',
-          'redondo'
-        ],
-        'diamante': ['ovalado', 'gatinho', 'retangular'],
-      };
-      rankings.forEach((rosto, armacoes) {
-        final textos = kPorQueCombina[rosto];
-        expect(textos, isNotNull, reason: 'sem textos para o rosto $rosto');
-        for (final armacao in armacoes) {
-          expect(textos![armacao], isNotNull,
-              reason: 'sem texto para $rosto -> $armacao');
-          expect(textos[armacao]!.trim(), isNotEmpty);
-        }
-      });
-    });
-
-    test('nenhum texto vaza o aparato metodologico (F1/F2/F3)', () {
-      // D-74: a tela leva a frase de consumo, nao a justificativa crua.
-      for (final porRosto in kPorQueCombina.values) {
-        for (final texto in porRosto.values) {
-          expect(texto.contains('F1'), isFalse, reason: texto);
-          expect(texto.contains('F2'), isFalse, reason: texto);
-          expect(texto.contains('F3'), isFalse, reason: texto);
-        }
+    test('o texto do autor nao vaza o aparato metodologico (D-74)', () {
+      // PROTECAO RESTAURADA. Ela existia sobre `kPorQueCombina` e caiu junto
+      // com aquela tabela; o aparato nao sumiu do projeto, so mudou de lugar
+      // o risco. `F1`, `F2` e `F3` sao os identificadores de fonte de
+      // `visagismo.py` -- dizem qual fonte contradiz qual, e isso e material
+      // da monografia, nao da tela.
+      //
+      // Este e o unico texto do sheet que ainda vai ser escrito, entao e o
+      // unico lugar onde D-74 ainda pode ser violada. Hoje passa trivialmente
+      // com a constante vazia; vale no dia em que o autor colar o paragrafo.
+      for (final marca in ['F1', 'F2', 'F3']) {
+        expect(kRecomendacaoTextoDoAutor.contains(marca), isFalse,
+            reason: 'o texto do autor cita $marca: '
+                'e aparato metodologico, nao texto de tela');
       }
     });
 
-    test('nenhum paragrafo tem quebra de linha no meio', () {
+    test('nenhum texto do sheet tem quebra de linha no meio', () {
       // Quebra dentro do literal vira quebra na tela e o texto para de se
       // reajustar a largura do aparelho. Ja aconteceu na tela de
       // consentimento, e o `flutter analyze` passou limpo mesmo assim.
+      //
+      // Sobrou pouco texto aqui, mas o que esta guardado de verdade e
+      // `kRecomendacaoTextoDoAutor`: e ali que entra o paragrafo longo do
+      // autor, que e onde este defeito reaparece.
       final todos = <String>[
-        kRecomendacaoBannerRascunho,
-        kRecomendacaoPrincipio,
-        kRecomendacaoNaoRecomendadosPlaceholder,
-        kRecomendacaoSemTextoParaOFormato,
-        ...kRessalvaPorFormatoDeRosto.values,
-        for (final m in kPorQueCombina.values) ...m.values,
+        kRecomendacaoTituloSheet,
+        kRecomendacaoRotuloRosto,
+        kRecomendacaoRotuloFechar,
+        kRecomendacaoRotuloAdvisory,
+        kRecomendacaoBotaoAbrir,
+        kRecomendacaoTextoDoAutor,
       ];
       for (final texto in todos) {
         expect(texto.contains('\n'), isFalse, reason: texto);
@@ -291,10 +309,6 @@ void main() {
     test('o dataset tem 7 formatos de armacao e coracao e um deles', () {
       expect(kFormatosArmacaoDataset.length, 7);
       expect(kFormatosArmacaoDataset, contains('coracao'));
-      // `coracao` nunca tem texto positivo, porque nunca entra em ranking.
-      for (final porRosto in kPorQueCombina.values) {
-        expect(porRosto.containsKey('coracao'), isFalse);
-      }
     });
 
     test('os dois vocabularios nao se misturam nos rotulos', () {
@@ -309,27 +323,110 @@ void main() {
       expect(rotuloDeRostoVisivel('inexistente'), 'inexistente');
     });
 
-    test('o complemento dos nao recomendados bate com a tabela', () {
-      // Mesma conta que a tela faz: os 7 menos o ranking do servidor.
-      List<String> complemento(List<String> ranking) =>
-          kFormatosArmacaoDataset.where((f) => !ranking.contains(f)).toList();
+  });
+  group('o sheet enxuto: so ranking, espaco do autor e advisory', () {
+    testWidgets('o ranking mostra posicao e nome, e mais nada', (tester) async {
+      await _abrirSheet(tester, Recommendation.fromJson(_json()));
 
-      expect(complemento(['redondo', 'ovalado', 'aviador', 'gatinho']),
-          ['quadrado', 'retangular', 'coracao']);
-      expect(complemento(['retangular', 'quadrado', 'gatinho', 'ovalado']),
-          ['redondo', 'aviador', 'coracao']);
-      expect(
-          complemento([
-            'quadrado',
-            'retangular',
-            'gatinho',
-            'aviador',
-            'ovalado',
-            'redondo'
-          ]),
-          ['coracao']);
-      expect(complemento(['ovalado', 'gatinho', 'retangular']),
-          ['quadrado', 'redondo', 'aviador', 'coracao']);
+      for (final posicao in ['1', '2', '3', '4']) {
+        expect(find.text(posicao), findsOneWidget);
+      }
+      for (final nome in ['Redonda', 'Ovalada', 'Aviador', 'Gatinho']) {
+        expect(find.text(nome), findsOneWidget);
+      }
+
+      // O que o autor mandou tirar nao pode estar na tela.
+      expect(find.textContaining('RASCUNHO'), findsNothing);
+      expect(find.textContaining('contraste geométrico'), findsNothing);
+      expect(find.textContaining('Suaviza a mandíbula'), findsNothing);
+      expect(find.textContaining('Armações recomendadas'), findsNothing);
+      expect(find.textContaining('Armações não recomendadas'), findsNothing);
+      expect(find.textContaining('não estão entre os recomendados'),
+          findsNothing);
+      expect(find.textContaining('Ainda não há texto escrito'), findsNothing);
+    });
+
+    testWidgets('o rosto e o fechar continuam na tela', (tester) async {
+      await _abrirSheet(tester, Recommendation.fromJson(_json()));
+
+      expect(find.text('Sua recomendação'), findsOneWidget);
+      expect(find.text('Formato do rosto'), findsOneWidget);
+      expect(find.text('Quadrado'), findsOneWidget);
+      expect(find.text('Fechar'), findsOneWidget);
+    });
+
+    testWidgets('a posicao e a do SERVIDOR, nao o indice da lista',
+        (tester) async {
+      // Ranking fora de ordem e com posicoes que nao comecam em 1 nem sao
+      // continuas. Numerar pelo indice mostraria 1, 2, 3.
+      await _abrirSheet(
+        tester,
+        Recommendation.fromJson(_json(ranking: [
+          {'posicao': 9, 'formato': 'gatinho'},
+          {'posicao': 2, 'formato': 'redondo'},
+          {'posicao': 5, 'formato': 'aviador'},
+        ])),
+      );
+
+      expect(find.text('2'), findsOneWidget);
+      expect(find.text('5'), findsOneWidget);
+      expect(find.text('9'), findsOneWidget);
+      expect(find.text('1'), findsNothing);
+      expect(find.text('3'), findsNothing);
+    });
+
+    testWidgets('rosto diamante NAO mostra mais a ressalva', (tester) async {
+      await _abrirSheet(
+        tester,
+        Recommendation.fromJson(_json(faceShape: 'diamante', ranking: [
+          {'posicao': 1, 'formato': 'ovalado'},
+          {'posicao': 2, 'formato': 'gatinho'},
+          {'posicao': 3, 'formato': 'retangular'},
+        ])),
+      );
+
+      expect(find.text('Diamante'), findsOneWidget);
+      expect(find.textContaining('mais frágil'), findsNothing);
+      expect(find.textContaining('prioridade de revisão'), findsNothing);
+    });
+
+    testWidgets('o espaco do autor VAZIO nao renderiza bloco nenhum',
+        (tester) async {
+      // Sem passar o parametro: vale a constante, que e o estado de hoje.
+      await _abrirSheet(tester, Recommendation.fromJson(_json()));
+
+      expect(kRecomendacaoTextoDoAutor, isEmpty,
+          reason: 'a constante nao pode sair com texto de exemplo chumbado');
+      expect(find.byKey(const Key('texto-do-autor')), findsNothing);
+    });
+
+    testWidgets('o espaco do autor PREENCHIDO entra entre ranking e advisory',
+        (tester) async {
+      const texto = 'Texto definitivo do autor, so neste teste.';
+      await _abrirSheet(tester, Recommendation.fromJson(_json()),
+          textoDoAutor: texto);
+
+      final bloco = find.byKey(const Key('texto-do-autor'));
+      expect(bloco, findsOneWidget);
+      expect(find.text(texto), findsOneWidget);
+
+      // Ordem provada por posicao na tela, nao por ordem de declaracao.
+      final yAutor = tester.getTopLeft(bloco).dy;
+      expect(yAutor, greaterThan(tester.getTopLeft(find.text('Gatinho')).dy));
+      expect(yAutor, lessThan(tester.getTopLeft(find.text('aviso')).dy));
+    });
+
+    testWidgets('o advisory continua visivel e como veio (D-72)',
+        (tester) async {
+      await _abrirSheet(
+        tester,
+        Recommendation.fromJson(
+          _json(advisory: '  Aviso do servidor, sem reescrita.  '),
+        ),
+      );
+
+      expect(find.text('Sobre esta recomendação'), findsOneWidget);
+      expect(find.text('Aviso do servidor, sem reescrita.'), findsOneWidget);
     });
   });
 }

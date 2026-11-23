@@ -4,19 +4,17 @@
 //
 //   GET /api/v1/measurement/
 //   -> { count, next, previous, results: [
-//          { client_capture_id, user_name, captured_at }
+//          { client_capture_id, user_name, captured_at,
+//            face_shape, top_frame_format }
 //      ]}
-//
-// São só esses três campos. O model `MeasurementDetail`, que a listagem usava
-// antes, descreve uma RECOMMENDATION (exige `recommendation_uuid`,
-// `measurement` aninhado e `recommended_format`) e quebraria no parse — é a
-// mesma incompatibilidade da decisão D-2, mas no caminho de leitura.
 
 class MeasurementSummary {
   const MeasurementSummary({
     required this.clientCaptureId,
     required this.userName,
     required this.capturedAt,
+    this.faceShape,
+    this.topFrameFormat,
   });
 
   /// UUID gerado pelo app na captura. É também a chave de busca do detalhe
@@ -29,11 +27,31 @@ class MeasurementSummary {
 
   final DateTime capturedAt;
 
+  /// Formato do **rosto** (4 valores: `diamante`, `oval`, `quadrado`,
+  /// `redondo`) e primeiro colocado do ranking de formatos de **armação**
+  /// (7 valores). São vocabulários distintos: `quadrado` e `redondo` existem
+  /// nos dois com significados diferentes, e um não pode ser lido pelo outro.
+  ///
+  /// Vêm nulos **juntos** quando não há recomendação utilizável para a
+  /// medição — é o backend que decide isso (D-75), não a tela.
+  final String? faceShape;
+  final String? topFrameFormat;
+
   factory MeasurementSummary.fromJson(Map<String, dynamic> json) {
     return MeasurementSummary(
       clientCaptureId: json['client_capture_id'] as String,
       userName: json['user_name'] as String? ?? '',
       capturedAt: DateTime.parse(json['captured_at'] as String),
+      faceShape: _texto(json['face_shape']),
+      topFrameFormat: _texto(json['top_frame_format']),
     );
+  }
+
+  /// Converte o campo em texto não vazio, ou `null`. String em branco é
+  /// ausência de valor: exibi-la deixaria o card com a frase pela metade.
+  static String? _texto(dynamic valor) {
+    if (valor is! String) return null;
+    final limpo = valor.trim();
+    return limpo.isEmpty ? null : limpo;
   }
 }

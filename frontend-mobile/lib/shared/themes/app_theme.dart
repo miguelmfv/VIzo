@@ -21,6 +21,16 @@ class AppColors {
 
   // ── Texto ────────────────────────────────────────────────
   static const textPrimary = Color(0xFFE8ECF4);
+
+  /// Texto de apoio legivel: 6,31:1 sobre `card` e 7,64:1 sobre `background`,
+  /// os dois acima do 4,5:1 de WCAG AA. E o proprio `textMuted` clareado um
+  /// degrau, mesma familia de matiz.
+  ///
+  /// `textMuted` continua existindo e NAO foi alterado (19 usos em 9
+  /// arquivos); ele reprova no AA onde e texto, e trocar os outros usos e
+  /// tarefa propria.
+  static const textSecondary = Color(0xFF9AA3C0);
+
   static const textMuted   = Color(0xFF6B7390);
 
   // ── Semântica ────────────────────────────────────────────

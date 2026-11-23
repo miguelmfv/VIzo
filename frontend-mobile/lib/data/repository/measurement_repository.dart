@@ -25,7 +25,9 @@ import '../models/recommendation.dart';
 import '../models/measurement_summary.dart';
 
 abstract class MeasurementRepository {
-  /// Histórico do titular autenticado (resumo: id, nome, data).
+  /// Histórico do titular autenticado. Cada item traz, além de id, nome e
+  /// data, o par (formato de rosto, formato de armação) já resolvido pelo
+  /// backend — ou os dois nulos, quando não há recomendação utilizável.
   Future<List<MeasurementSummary>> getMeasurements();
 
   /// Medição completa, buscada pelo `client_capture_id`.
@@ -263,6 +265,57 @@ final Map<String, Map<String, dynamic>> _kRecomendacoesFixture = {
   },
 };
 
+/// Porta a regra do `MeasurementListSerializer` para o mock: o resumo que o
+/// card do histórico recebe é DERIVADO da mesma fixture de recomendação que a
+/// tela de detalhe vai abrir, em vez de transcrito à mão. Transcrição
+/// envelhece sem avisar — mexer num ranking e esquecer o card produziria um
+/// mock que se contradiz, e o histórico existe justamente para servir de
+/// índice na verificação.
+///
+/// Duas regras do backend que NÃO são óbvias e estão reproduzidas aqui:
+///
+///  - `top_frame_format` é o `formato` da entrada de `posicao` 1, procurada
+///    pelo VALOR do campo. Não é `recommended_format`, que é outro campo e
+///    pode divergir, nem o elemento `[0]` da lista, que não é garantido.
+///  - Os dois campos são TUDO OU NADA (D-75): faltando qualquer um, vão nulos
+///    juntos. "rosto quadrado · armação a definir" afirmaria que houve
+///    recomendação e esconderia que metade dela não existe.
+MeasurementSummary _resumoDaFixture({
+  required String clientCaptureId,
+  required String userName,
+  required DateTime capturedAt,
+}) {
+  final recomendacao = _kRecomendacoesFixture[clientCaptureId];
+  final faceShape = _textoNaoVazio(recomendacao?['face_shape']);
+  final topFrameFormat =
+      _formatoDaPrimeiraPosicao(recomendacao?['frame_ranking']);
+  final completo = faceShape != null && topFrameFormat != null;
+
+  return MeasurementSummary(
+    clientCaptureId: clientCaptureId,
+    userName: userName,
+    capturedAt: capturedAt,
+    faceShape: completo ? faceShape : null,
+    topFrameFormat: completo ? topFrameFormat : null,
+  );
+}
+
+String? _textoNaoVazio(dynamic valor) {
+  if (valor is! String) return null;
+  final limpo = valor.trim();
+  return limpo.isEmpty ? null : limpo;
+}
+
+String? _formatoDaPrimeiraPosicao(dynamic frameRanking) {
+  if (frameRanking is! List) return null;
+  for (final entrada in frameRanking) {
+    if (entrada is! Map) continue;
+    if (entrada['posicao'] != 1) continue;
+    return _textoNaoVazio(entrada['formato']);
+  }
+  return null;
+}
+
 /// Medição cuja busca de recomendação FALHA, para exercitar o caminho do erro.
 ///
 /// Hoje o backend responde **500** para medição sem recomendação (o
@@ -460,12 +513,12 @@ class MockMeasurementRepository implements MeasurementRepository {
     final now = DateTime.now();
     return [
       ..._sent.reversed,
-      MeasurementSummary(
+      _resumoDaFixture(
         clientCaptureId: '94fa4826-52fa-47be-965c-9a7baba63827',
         userName: 'Usuário Demo',
         capturedAt: now.subtract(const Duration(minutes: 12)),
       ),
-      MeasurementSummary(
+      _resumoDaFixture(
         clientCaptureId: 'c1b2a3d4-52fa-47be-965c-9a7baba63827',
         userName: 'Usuário Demo',
         capturedAt: now.subtract(const Duration(days: 1, hours: 3)),
@@ -474,22 +527,25 @@ class MockMeasurementRepository implements MeasurementRepository {
       // um é, para que a tela de histórico sirva de índice na verificação:
       // sem isso, seis cards iguais e a única forma de saber em qual se tocou
       // é adivinhar.
-      MeasurementSummary(
+      _resumoDaFixture(
         clientCaptureId: '0a000000-0000-4000-8000-00000000000a',
         userName: 'FIXTURE rosto oval (6 armações)',
         capturedAt: now.subtract(const Duration(days: 2)),
       ),
-      MeasurementSummary(
+      _resumoDaFixture(
         clientCaptureId: '0b000000-0000-4000-8000-00000000000b',
         userName: 'FIXTURE rosto diamante (3 armações)',
         capturedAt: now.subtract(const Duration(days: 3)),
       ),
-      MeasurementSummary(
+      // As duas últimas saem com os dois campos nulos, e é o helper que
+      // decide isso a partir da fixture: a de cima tem recomendação vazia e
+      // a de baixo nem recomendação tem.
+      _resumoDaFixture(
         clientCaptureId: '0c000000-0000-4000-8000-00000000000c',
         userName: 'FIXTURE recomendação vazia (D-75)',
         capturedAt: now.subtract(const Duration(days: 4)),
       ),
-      MeasurementSummary(
+      _resumoDaFixture(
         clientCaptureId: _kUuidQueFalha,
         userName: 'FIXTURE erro 500 na recomendação (D-75)',
         capturedAt: now.subtract(const Duration(days: 5)),
@@ -536,6 +592,9 @@ class MockMeasurementRepository implements MeasurementRepository {
         _sent.any((m) => m.clientCaptureId == payload.clientCaptureId);
     if (alreadySent) return;
 
+    // Sem `faceShape`/`topFrameFormat`: o recomendador não roda no mock, então
+    // a captura recém-enviada aparece no histórico com o placeholder, que é o
+    // que o backend real também devolveria antes de a recomendação existir.
     _sent.add(
       MeasurementSummary(
         clientCaptureId: payload.clientCaptureId,
