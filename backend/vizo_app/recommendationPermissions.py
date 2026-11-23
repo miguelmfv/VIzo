@@ -21,13 +21,16 @@ class HasRecommendationServiceToken(permissions.BasePermission):
 
 
 class IsRecommendationOwner(permissions.BasePermission):
-    """Recommendation não tem FK direta pra User — o dono é resolvido via
-    measurement.user. Ajustar o nome do atributo abaixo se no model
-    Measurement o campo se chamar diferente de `user`.
+    """Recommendation não tem FK direta pra User: o dono sai de
+    measurement.user. Staff tem acesso irrestrito.
 
-    Staff tem acesso irrestrito (retrieve/destroy), alinhado com a regra
-    que você descreveu pro delete.
+    `has_permission` é obrigatório aqui. Sem ele o padrão é `True`, e como o
+    viewset substitui o `IsAuthenticated` global, o `list` ficaria aberto a
+    anônimo — `has_object_permission` não roda em list.
     """
+
+    def has_permission(self, request, view):
+        return bool(request.user and request.user.is_authenticated)
 
     def has_object_permission(self, request, view, obj):
         if request.user.is_staff:

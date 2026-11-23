@@ -15,8 +15,9 @@ class RecommendationSerializer(serializers.ModelSerializer):
 
     - `face_shape` é formato de **rosto**, um dos 4;
     - `frame_ranking` é formato de **armação**, lista ordenada de
-      `{"posicao", "formato"}`, de tamanho **variável** (3 a 6). Quem consumir
-      isto não pode assumir 7 entradas nem tamanho fixo.
+      `{"posicao", "formato"}`, com **3** entradas (D-84). Não são as 7: quem
+      consumir isto não pode assumir que o ranking traz o dataset inteiro, nem
+      que o tamanho é decidido aqui — ele vem do pacote de análise.
 
     Nenhum campo traz probabilidade, confiança ou margem (D-66).
     """

@@ -1,0 +1,66 @@
+# ---------- Segredos e ambiente ----------
+# .env.* pega .env.prod, .env.local e companhia; a excecao deixa passar so o
+# modelo sem segredo. O backend/.env.prod fica SO na maquina do servidor.
+.env
+*.env
+.env.*
+!.env.example
+backend/.env
+backend/.env.prod
+
+# ---------- Python / Django ----------
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+.Python
+venv/
+.venv/
+env/
+db.sqlite3
+db.sqlite3-journal
+*.log
+staticfiles/
+media/
+
+# ---------- Flutter / Dart ----------
+frontend-mobile/.dart_tool/
+frontend-mobile/.flutter-plugins
+frontend-mobile/.flutter-plugins-dependencies
+frontend-mobile/.packages
+frontend-mobile/build/
+frontend-mobile/pubspec.lock
+frontend-mobile/.idea/
+frontend-mobile/*.iml
+
+# Android
+frontend-mobile/android/.gradle/
+frontend-mobile/android/local.properties
+frontend-mobile/android/app/debug/
+frontend-mobile/android/app/profile/
+frontend-mobile/android/app/release/
+frontend-mobile/android/key.properties
+*.jks
+*.keystore
+
+# iOS / macOS
+frontend-mobile/ios/Pods/
+frontend-mobile/ios/.symlinks/
+frontend-mobile/ios/Flutter/Flutter.framework
+frontend-mobile/ios/Flutter/Flutter.podspec
+frontend-mobile/ios/Flutter/Generated.xcconfig
+frontend-mobile/ios/Flutter/flutter_export_environment.sh
+frontend-mobile/macos/Pods/
+frontend-mobile/macos/Flutter/ephemeral/
+**/xcuserdata/
+.DS_Store
+
+# ---------- Editores e ferramentas ----------
+.idea/
+.maestri/
+.vscode/
+*.swp
+*~
+
+# ---------- Banco (volume local do compose) ----------
+db/data/

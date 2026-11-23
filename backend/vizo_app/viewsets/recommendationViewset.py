@@ -1,8 +1,8 @@
 from rest_framework import mixins, viewsets
 
 from vizo_app.models import Recommendation
-from vizo_app.serializers.recommendationSerializer import RecommendationSerializer, RecommendationCreateSerializer
 from vizo_app.recommendationPermissions import HasRecommendationServiceToken, IsRecommendationOwner
+from vizo_app.serializers.recommendationSerializer import RecommendationSerializer, RecommendationCreateSerializer
 
 
 class RecommendationViewSet(
@@ -20,14 +20,16 @@ class RecommendationViewSet(
             'recommended_format', 'measurement'
         ).prefetch_related('recommended_frames')
 
-        #user = self.request.user
-        #if not user.is_authenticated or user.is_staff:
-        #    return queryset
+        user = self.request.user
+        if not user.is_authenticated:
+            return queryset.none()
+        if user.is_staff:
+            return queryset
 
-        # Não-staff só enxerga o que é seu. Isso faz um retrieve de uuid
-        # alheio cair em 404 (via get_object_or_404 do DRF), não 403 —
-        # evita confirmar pra quem pergunta se aquela uuid existe.
-        return queryset.filter() #  measurement__user=user
+        # Não-staff só enxerga o que é seu. Isso faz um retrieve de uuid alheio
+        # cair em 404, não 403 — evita confirmar pra quem pergunta se aquela
+        # uuid existe.
+        return queryset.filter(measurement__user=user)
 
     def get_serializer_class(self):
         if self.action == 'create':

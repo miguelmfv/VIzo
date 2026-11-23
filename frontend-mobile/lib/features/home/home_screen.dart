@@ -174,13 +174,26 @@ class _HomeBody extends StatelessWidget {
             itemCount: viewModel.measurements.length,
             itemBuilder: (context, index) {
               final MeasurementSummary m = viewModel.measurements[index];
+              final int total = viewModel.measurements.length;
               return MeasurementCard(
-                name: m.userName,
-                // O backend ainda não gera recomendação, então o formato do
-                // rosto e o da armação ficam como placeholder (decisão do
-                // autor: manter o campo visível, não removê-lo).
-                faceFormat: null,
-                frameFormat: null,
+                // A lista vem do backend da MAIS RECENTE para a mais antiga,
+                // entao o numero de captura e o complemento do indice: o
+                // ultimo card e a Captura 1. Nao existe campo de ordem no
+                // contrato, e inventar um seria tarefa de backend.
+                //
+                // LIMITE CONHECIDO: `total` e o tamanho da PAGINA carregada, e
+                // o app le so a primeira (LimitOffsetPagination, PAGE_SIZE
+                // 100). Acima de 100 capturas a numeracao fica deslocada. O
+                // conserto limpo e o `count` do envelope do DRF, que a
+                // listagem ja devolve e o app descarta hoje.
+                captureNumber: total - index,
+                recencia: index == 0
+                    ? CapturaRecente.ultima
+                    : index == 1
+                        ? CapturaRecente.penultima
+                        : null,
+                faceFormat: m.faceShape,
+                frameFormat: m.topFrameFormat,
                 date: formatRelativeDate(m.capturedAt),
                 index: index,
                 onTap: () => onTapMeasurement(m.clientCaptureId),

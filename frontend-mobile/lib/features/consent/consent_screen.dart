@@ -41,25 +41,14 @@ const String kConsentSubtitle =
 // largura do aparelho — foi assim que a primeira versão saiu com linhas
 // truncadas no meio da frase. Use linha em branco para separar parágrafos.
 const String kConsentBody = '''
-RASCUNHO — texto provisório, ainda não revisado. Será substituído pelo texto definitivo escrito pelo autor antes da entrega.
+Sobre o uso do Vizo
+O Vizo está em fase de testes e tem como objetivo avaliar a recomendação de armações de óculos com base nas medidas do seu rosto.
 
-O que o Vizo faz
-O Vizo tira uma foto do seu rosto pela câmera frontal e mede pontos do rosto para sugerir formatos de armação de óculos.
+Ao utilizar o aplicativo, você poderá verificar se a armação recomendada corresponde àquela que já utiliza. Futuramente, será disponibilizado um formulário para que os participantes compartilhem suas experiências e opiniões sobre os resultados.
 
-Uso da câmera
-A câmera só é acionada quando você toca no botão de captura. O aplicativo não usa a câmera em segundo plano e não grava vídeo nem áudio.
+Uso da câmera e dos dados: A câmera é utilizada somente durante a captura. A análise facial ocorre no próprio aparelho, sem envio ou armazenamento da imagem em servidores. Apenas as medidas faciais calculadas são enviadas e associadas à sua conta.
 
-Dado biométrico
-As medidas do seu rosto são dado biométrico e, pela LGPD, dado pessoal sensível. Elas são usadas para gerar a sua medição e a recomendação de armação, e para nada além disso.
-
-Processamento no próprio aparelho
-A análise do rosto acontece dentro do seu celular. É o aparelho que detecta o rosto e calcula as medidas.
-
-A imagem não é enviada
-A foto não sai do aparelho e não é armazenada em servidor. O que é enviado para a sua conta são apenas as medidas calculadas, ligadas ao seu cadastro.
-
-Sua decisão
-Se você recusar, nenhuma conta é criada e nenhum dado é coletado. Você volta para a tela de login.
+Ao continuar, você declara estar ciente de que está utilizando o Vizo para fins de teste e avaliação.
 ''';
 
 const String kConsentAcceptLabel = 'Aceito e quero criar minha conta';

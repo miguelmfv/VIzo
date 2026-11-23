@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 
 import '../../data/models/measurement_detail.dart';
 import '../../data/repository/measurement_repository.dart';
+import '../../shared/constants/formato_rotulos.dart';
 import '../../shared/themes/app_theme.dart';
 import '../../shared/widgets/app_navigation_bar.dart';
 import 'measurement_detail_view_model.dart';
