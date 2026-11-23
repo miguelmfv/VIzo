@@ -1,3 +1,7 @@
-miguelvivanads.tech {
+# Em producao VIZO_SITE_ADDRESS nao e definida e vale o default abaixo, com
+# HTTPS automatico. Em dev o .env define VIZO_SITE_ADDRESS=:80, e ai o Caddy
+# serve HTTP puro e nao tenta emitir certificado para um dominio que aponta
+# para outro servidor.
+{$VIZO_SITE_ADDRESS:miguelvivanads.tech} {
     reverse_proxy backend:8000
 }

@@ -2,7 +2,7 @@ services:
   db:
     image: mysql:8.0
     restart: unless-stopped
-    env_file: .env.prod
+    env_file: .env
     volumes:
       - mysql_data:/var/lib/mysql
       - ./db/init:/docker-entrypoint-initdb.d
@@ -18,7 +18,7 @@ services:
       context: ./backend
       dockerfile: Dockerfile
     restart: unless-stopped
-    env_file: .env.prod
+    env_file: .env
     command: ["gunicorn", "core.wsgi:application", "--bind", "0.0.0.0:8000",
               "--workers", "2", "--threads", "2", "--timeout", "60"]
     expose: ["8000"]
@@ -30,6 +30,11 @@ services:
   caddy:
     image: caddy:2
     restart: unless-stopped
+    # So o endereco do site, nao o env_file inteiro: o Caddy nao tem o que
+    # fazer com as senhas do banco. Sem a variavel, vale o default do Caddyfile
+    # (o dominio de producao, com HTTPS automatico).
+    environment:
+      - VIZO_SITE_ADDRESS=${VIZO_SITE_ADDRESS:-miguelvivanads.tech}
     ports: ["80:80", "443:443", "443:443/udp"]
     volumes:
       - ./Caddyfile:/etc/caddy/Caddyfile

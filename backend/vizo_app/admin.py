@@ -15,7 +15,8 @@ class FormatAdmin(admin.ModelAdmin):
 
 @admin.register(Measurement)
 class MeasurementAdmin(admin.ModelAdmin):
-    pass
+    list_display = ['id','user', 'client_capture_id', 'captured_at']
+    search_fields = ['id', 'user']
 
 
 @admin.register(EyeglassFrame)

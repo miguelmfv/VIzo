@@ -1,0 +1,23 @@
+# =============================================================================
+# Overlay de DESENVOLVIMENTO. Nao e carregado sozinho: precisa ser pedido.
+#
+#   docker compose -f docker-compose.yaml -f docker-compose.dev.yaml up -d
+#
+# E proposital que o nome NAO seja docker-compose.override.yaml: aquele nome o
+# compose carrega automatico, e no servidor isso publicaria a 8000 na internet
+# e derrubaria o TLS sem ninguem pedir.
+#
+# O que ele muda:
+#   backend -> publica a 8000 no host, para o celular na rede local falar
+#              direto com http://<IP-da-maquina>:8000, que e exatamente o
+#              default de frontend-mobile/lib/core/config/app_config.dart.
+#   caddy   -> fica de fora do caminho em dev (continua de pe, mas servindo
+#              HTTP puro, sem ACME; veja VIZO_SITE_ADDRESS no .env).
+#
+# Lembrete: a primeira vez que a 8000 e publicada, o Windows pergunta sobre o
+# firewall. Tem que liberar em rede PRIVADA, senao o celular nao chega.
+# =============================================================================
+services:
+  backend:
+    ports:
+      - "8000:8000"
