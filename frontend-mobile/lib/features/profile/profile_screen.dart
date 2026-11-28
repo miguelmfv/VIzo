@@ -66,7 +66,7 @@ class ProfileScreen extends StatelessWidget {
             const SizedBox(width: 10),
             Text(
               'Vizo',
-              style: GoogleFonts.dmSerifDisplay(
+              style: GoogleFonts.interTight(
                 fontSize: 22,
                 color: AppColors.accent,
               ),
@@ -80,8 +80,9 @@ class ProfileScreen extends StatelessWidget {
         children: [
           Text(
             'Perfil',
-            style: GoogleFonts.dmSerifDisplay(
+            style: GoogleFonts.interTight(
               fontSize: 24,
+              fontWeight: FontWeight.w200,
               color: AppColors.textPrimary,
             ),
           ),
@@ -139,7 +140,7 @@ class _Identity extends StatelessWidget {
           ),
           child: Text(
             _initial,
-            style: GoogleFonts.dmSerifDisplay(
+            style: GoogleFonts.interTight(
               fontSize: 26,
               color: AppColors.accent,
             ),
@@ -248,7 +249,7 @@ class _Stat extends StatelessWidget {
           overflow: TextOverflow.ellipsis,
           style: const TextStyle(
             color: AppColors.textPrimary,
-            fontFamily: 'DMSans',
+            fontFamily: 'InterTight',
             fontSize: 18,
             fontWeight: FontWeight.w600,
           ),
@@ -306,7 +307,7 @@ class _PrivacyCard extends StatelessWidget {
                   'nenhuma foto é enviada.',
                   style: TextStyle(
                     color: AppColors.textPrimary,
-                    fontFamily: 'DMSans',
+                    fontFamily: 'InterTight',
                     fontSize: 14,
                     height: 1.45,
                     fontWeight: FontWeight.w600,
@@ -326,7 +327,8 @@ class _PrivacyCard extends StatelessWidget {
           const SizedBox(height: 8),
           Text(
             'As medições ficam guardadas vinculadas à sua conta. Sair apaga '
-            'a sessão deste aparelho.',
+            'a sessão deste aparelho. Para deletar a Conta, entre em contato com '
+                'o Miguel.',
             style: body,
           ),
         ],
@@ -398,7 +400,7 @@ class _LogoutButton extends StatelessWidget {
           borderRadius: BorderRadius.circular(14),
         ),
         textStyle: const TextStyle(
-          fontFamily: 'DMSans',
+          fontFamily: 'InterTight',
           fontSize: 15,
           fontWeight: FontWeight.w600,
         ),

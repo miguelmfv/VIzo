@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 
+import '../../../shared/themes/app_theme.dart';
+
 class CameraHeader extends StatelessWidget {
 
   final VoidCallback onBack;
@@ -15,9 +17,10 @@ class CameraHeader extends StatelessWidget {
         children: [
           // Logo/nome centralizado
           const Text(
-            'Vizo',
+            'VIzo',
             style: TextStyle(
-              color: Colors.white,
+              fontFamily: "interTight",
+              color: AppColors.accent,
               fontSize: 20,
               fontWeight: FontWeight.w700,
               letterSpacing: 1.2,

@@ -179,7 +179,7 @@ class _ConsentScreenState extends State<ConsentScreen> {
                           padding: const EdgeInsets.fromLTRB(24, 8, 24, 24),
                           child: Text(
                             widget.body ?? kConsentBody,
-                            style: GoogleFonts.dmSans(
+                            style: GoogleFonts.interTight(
                               fontSize: 14,
                               height: 1.6,
                               color: AppColors.textPrimary,
@@ -262,7 +262,7 @@ class _ConsentHeader extends StatelessWidget {
               const SizedBox(width: 10),
               Text(
                 'Vizo',
-                style: GoogleFonts.dmSerifDisplay(
+                style: GoogleFonts.interTight(
                   fontSize: 22,
                   color: AppColors.accent,
                 ),
@@ -272,7 +272,7 @@ class _ConsentHeader extends StatelessWidget {
           const SizedBox(height: 18),
           Text(
             kConsentTitle,
-            style: GoogleFonts.dmSerifDisplay(
+            style: GoogleFonts.interTight(
               fontSize: 26,
               color: AppColors.textPrimary,
             ),
@@ -280,7 +280,7 @@ class _ConsentHeader extends StatelessWidget {
           const SizedBox(height: 8),
           Text(
             kConsentSubtitle,
-            style: GoogleFonts.dmSans(
+            style: GoogleFonts.interTight(
               fontSize: 13,
               height: 1.5,
               color: AppColors.textMuted,
@@ -328,7 +328,7 @@ class _ConsentFooter extends StatelessWidget {
             child: Text(
               kConsentAcceptLabel,
               textAlign: TextAlign.center,
-              style: GoogleFonts.dmSans(
+              style: GoogleFonts.interTight(
                 fontSize: 15,
                 fontWeight: FontWeight.w600,
               ),
@@ -347,7 +347,7 @@ class _ConsentFooter extends StatelessWidget {
             child: Text(
               kConsentRefuseLabel,
               textAlign: TextAlign.center,
-              style: GoogleFonts.dmSans(
+              style: GoogleFonts.interTight(
                 fontSize: 15,
                 fontWeight: FontWeight.w500,
               ),

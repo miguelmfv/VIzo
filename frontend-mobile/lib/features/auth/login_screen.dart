@@ -142,8 +142,8 @@ class _LoginScreenState extends State<LoginScreen> {
                   const SizedBox(height: 28),
 
                   Text(
-                    isRegistering ? 'criar sua conta' : 'entrar na sua conta',
-                    style: GoogleFonts.dmSerifDisplay(
+                    isRegistering ? 'Criar sua conta' : 'Entrar na sua conta',
+                    style: GoogleFonts.interTight(
                       fontSize: 26,
                       color: AppColors.textPrimary,
                     ),
@@ -153,7 +153,7 @@ class _LoginScreenState extends State<LoginScreen> {
                     isRegistering
                         ? 'Suas medições ficam ligadas à sua conta.'
                         : 'Entre para enviar e ver as suas medições.',
-                    style: GoogleFonts.dmSans(
+                    style: GoogleFonts.interTight(
                       fontSize: 13,
                       color: AppColors.textMuted,
                       height: 1.5,
@@ -234,7 +234,7 @@ class _LoginScreenState extends State<LoginScreen> {
                         isRegistering
                             ? 'Já tenho conta. Entrar'
                             : 'Não tenho conta. Criar agora',
-                        style: GoogleFonts.dmSans(
+                        style: GoogleFonts.interTight(
                           fontSize: 13,
                           color: AppColors.accent,
                           fontWeight: FontWeight.w600,
@@ -278,8 +278,8 @@ class _BrandMark extends StatelessWidget {
         ),
         const SizedBox(width: 12),
         Text(
-          'Vizo',
-          style: GoogleFonts.dmSerifDisplay(
+          'VIzo',
+          style: GoogleFonts.interTight(
             fontSize: 28,
             color: AppColors.accent,
           ),
@@ -321,13 +321,13 @@ class _AuthField extends StatelessWidget {
       textInputAction: textInputAction,
       onSubmitted: onSubmitted,
       autofillHints: autofillHints,
-      style: GoogleFonts.dmSans(
+      style: GoogleFonts.interTight(
         fontSize: 14,
         color: AppColors.textPrimary,
       ),
       decoration: InputDecoration(
         labelText: label,
-        labelStyle: GoogleFonts.dmSans(
+        labelStyle: GoogleFonts.interTight(
           fontSize: 13,
           color: AppColors.textMuted,
         ),
@@ -374,7 +374,7 @@ class _ErrorBanner extends StatelessWidget {
           Expanded(
             child: Text(
               message,
-              style: GoogleFonts.dmSans(
+              style: GoogleFonts.interTight(
                 fontSize: 12.5,
                 color: AppColors.textPrimary,
                 height: 1.4,
@@ -423,7 +423,7 @@ class _SubmitButton extends StatelessWidget {
               )
             : Text(
                 label,
-                style: GoogleFonts.dmSans(
+                style: GoogleFonts.interTight(
                   fontSize: 15,
                   fontWeight: FontWeight.w600,
                   color: Colors.black87,

@@ -46,13 +46,14 @@ class AppNavigationBar extends StatelessWidget {
                 decoration: BoxDecoration(
                   borderRadius: BorderRadius.circular(18),
                   gradient: const LinearGradient(
-                    colors: [AppColors.accentDark, AppColors.accent, AppColors.purple],
+                    colors: [AppColors.accent, AppColors.accent, AppColors.purple, AppColors.purple],
                     begin: Alignment.bottomLeft,
-                    end: Alignment.centerRight
+                    end: Alignment.centerRight,
+                    stops: const [0.0, 0.02, 0.98, 1],
                   ),
                   boxShadow: [
                     BoxShadow(
-                      color: AppColors.textPrimary.withValues(alpha: 0.3),
+                      color: AppColors.textPrimary.withValues(alpha: 0.09),
                       blurRadius: 16,
                       offset: const Offset(0, 4),
                     ),

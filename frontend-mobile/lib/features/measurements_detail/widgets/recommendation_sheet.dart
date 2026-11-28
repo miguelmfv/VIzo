@@ -19,9 +19,10 @@ import '../../../data/models/recommendation.dart';
 import '../../../shared/constants/formato_rotulos.dart';
 import '../../../shared/themes/app_theme.dart';
 
-const String kRecomendacaoTituloSheet = 'Sua recomendação';
+const String kRecomendacaoTituloSheet = 'Resultados das classificações';
 
 const String kRecomendacaoRotuloRosto = 'Formato do rosto';
+const String kRecomendacaoRotuloFormatoArmacao = 'Formatos de Armação Recomendados';
 const String kRecomendacaoRotuloFechar = 'Fechar';
 const String kRecomendacaoRotuloAdvisory = 'Sobre esta recomendação';
 
@@ -80,6 +81,11 @@ class _RecommendationSheet extends StatelessWidget {
   final Recommendation recomendacao;
   final String textoDoAutor;
 
+  static const String kRecomendacaoTextoDoAutor = 'As medidas extraídas da sua foto '
+      'passam por dois algoritmos de classificação: um estima o formato do rosto, o '
+      'outro ordena os formatos de armação. Os dois aprenderam com fotos, e não com '
+      'regras de estética — a lista acima é uma sugestão.';
+
   const _RecommendationSheet({
     required this.recomendacao,
     required this.textoDoAutor,
@@ -91,8 +97,8 @@ class _RecommendationSheet extends StatelessWidget {
 
     return DraggableScrollableSheet(
       expand: false,
-      initialChildSize: 0.75,
-      maxChildSize: 0.92,
+      initialChildSize: 0.7,
+      maxChildSize: 0.8,
       builder: (context, scrollController) => Padding(
         padding: const EdgeInsets.fromLTRB(20, 4, 20, 20),
         child: ListView(
@@ -123,10 +129,15 @@ class _RecommendationSheet extends StatelessWidget {
             // O ranking ja vem ordenado por `posicao` do model. O tamanho e o
             // que o servidor mandou: 3 a 6 entradas. Nada aqui assume 7, nem
             // completa a lista, nem corta.
+
+            const Text(
+              kRecomendacaoRotuloFormatoArmacao,
+            ),
+            const SizedBox(height: 10),
             for (final entrada in recomendacao.frameRanking)
               _ItemArmacao(
-                posicao: entrada.posicao,
-                nome: rotuloDeArmacaoVisivel(entrada.formato),
+              posicao: entrada.posicao,
+              nome: rotuloDeArmacaoVisivel(entrada.formato),
               ),
 
             if (textoDoAutorLimpo.isNotEmpty) ...[
@@ -140,10 +151,15 @@ class _RecommendationSheet extends StatelessWidget {
 
             // D-72: o advisory aparece VISIVEL. E para aparecer, nao para
             // esconder.
-            if (recomendacao.advisory.trim().isNotEmpty) ...[
-              const SizedBox(height: 20),
-              _SecaoAdvisory(texto: recomendacao.advisory.trim()),
-            ],
+
+            const SizedBox(height: 20),
+            const _SecaoAdvisory(texto: kRecomendacaoTextoDoAutor),
+
+
+            //if (recomendacao.advisory.trim().isNotEmpty) ...[
+            //  const SizedBox(height: 20),
+            //  _SecaoAdvisory(texto: recomendacao.advisory.trim()),
+            //],
 
             const SizedBox(height: 18),
             SizedBox(

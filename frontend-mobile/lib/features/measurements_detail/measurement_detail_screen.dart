@@ -219,7 +219,7 @@ class _PhotoCard extends StatelessWidget {
           // MeasurementSerializer não tem campo de usuário), então o título
           // é a própria captura. O nome aparece na listagem, que usa o
           // MeasurementListSerializer e tem `user_name`.
-          Text('Captura', style: Theme.of(context).textTheme.titleLarge),
+          Text('Detalhes da Captura', style: Theme.of(context).textTheme.titleLarge),
           const SizedBox(height: 2),
           Text(formattedTime, style: Theme.of(context).textTheme.labelSmall),
           const SizedBox(height: 14),
@@ -290,7 +290,7 @@ class _ResultCard extends StatelessWidget {
           ),
           const SizedBox(height: 10),
           _ResultLine(
-            label: 'Formato da armação recomendada:',
+            label: 'Principal formato da armação recomendada:',
             // Vocabulário de ARMAÇÃO, e é o PRIMEIRO do ranking — não o
             // `recommended_format` do payload, que é redundante com ele. O
             // ranking é a fonte da ordem, e `frameRanking` já está ordenado

@@ -40,3 +40,15 @@ dev_dependencies:
 
 flutter:
   uses-material-design: true
+
+  fonts:
+    - family: InterTight
+      fonts:
+        - asset: lib/shared/themes/fonts/InterTight-Regular.ttf
+          weight: 400
+        - asset: lib/shared/themes/fonts/InterTight-Medium.ttf
+          weight: 500
+        - asset: lib/shared/themes/fonts/InterTight-SemiBold.ttf
+          weight: 600
+        - asset: lib/shared/themes/fonts/InterTight-Bold.ttf
+          weight: 700

@@ -62,7 +62,7 @@ class HomeScreen extends StatelessWidget {
             Text(
               // Era 'MediLog', nome de uma versão anterior do app.
               'Vizo',
-              style: GoogleFonts.dmSerifDisplay(
+              style: GoogleFonts.interTight(
                 fontSize: 22,
                 color: AppColors.accent,
               ),
@@ -82,9 +82,10 @@ class HomeScreen extends StatelessWidget {
             Padding(
               padding: const EdgeInsets.only(top: 28, bottom: 20),
               child: Text(
-                'últimas fotos batidas',
-                style: GoogleFonts.dmSerifDisplay(
+                'Últimas capturas',
+                style: GoogleFonts.interTight(
                   fontSize: 24,
+                  fontWeight: FontWeight.w200,
                   color: AppColors.textPrimary,
                 ),
               ).animate().fadeIn(duration: 400.ms).slideY(

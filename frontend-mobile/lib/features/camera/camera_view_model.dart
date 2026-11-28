@@ -26,7 +26,7 @@ class CameraMessage {
 }
 
 class CameraViewModel extends ChangeNotifier with WidgetsBindingObserver {
-  static const _tag = '[VizoCamera]';
+  static const _tag = '[VIzoCamera]';
 
   CameraController? _cameraController;
   List<CameraDescription> _cameras = [];
