@@ -108,6 +108,25 @@ fora do repositório.
 
 ---
 
+## Publicando o APK na página de apresentação
+
+A página em `web/landingPage.html` tem um botão de download que aponta para
+**`vizo.apk`, por caminho relativo** — e esse arquivo não é versionado. O botão
+só funciona se o APK for colocado ao lado do HTML:
+
+```bash
+cp build/app/outputs/flutter-apk/app-release.apk ../web/vizo.apk
+```
+
+(O comando parte de `frontend-mobile/`.) Feito isso, servir a pasta `web/` em
+qualquer servidor de arquivos estáticos entrega a página e o APK juntos.
+
+O APK fica fora do git de propósito: é um binário de dezenas de megabytes que
+muda a cada compilação, e versioná-lo encheria o histórico do repositório sem
+que nenhuma versão antiga voltasse a ser útil.
+
+---
+
 ## As permissões que o aplicativo pede
 
 Duas, no `AndroidManifest.xml`:

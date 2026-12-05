@@ -23,7 +23,7 @@ rotuladas devolve uma lista de formatos em ordem de afinidade.
 | Capítulo | O que você encontra |
 |---|---|
 | [1. Como o sistema funciona de ponta a ponta](#1-como-o-sistema-funciona-de-ponta-a-ponta) | o caminho da fotografia até a recomendação |
-| [2. Os dois projetos deste repositório](#2-os-dois-projetos-deste-repositório) | o que é o backend, o que é o aplicativo |
+| [2. O que há neste repositório](#2-o-que-há-neste-repositório) | o backend, o aplicativo e a página de apresentação |
 | [3. As telas](#3-as-telas) | as quatorze telas, em imagem |
 | [4. Começando rápido](#4-começando-rápido) | subir tudo em poucos comandos |
 | [5. Portas usadas](#5-portas-usadas) | quem ocupa o quê |
@@ -83,18 +83,22 @@ grava as medições e devolve a recomendação vazia, sem derrubar nada.
 
 ---
 
-## 2. Os dois projetos deste repositório
+## 2. O que há neste repositório
 
 ```
 VIzo/
 ├── backend/           API REST em Django + Django REST Framework
 ├── frontend-mobile/   aplicativo em Flutter (Android)
+├── web/               a página de apresentação, em HTML estático
 ├── db/init/           SQL de carga inicial do catálogo de armações
 ├── docker-compose.yaml        produção: banco + backend + proxy HTTPS
 ├── docker-compose.dev.yaml    desenvolvimento: expõe a porta do backend
 ├── Caddyfile          configuração do proxy reverso
 └── docs/              a documentação detalhada
 ```
+
+São três partes, e as duas primeiras é que formam o sistema; a terceira
+apenas o apresenta.
 
 ### `backend/` — guarda as medições e produz a recomendação
 
@@ -119,7 +123,24 @@ qualquer medição sua.
 
 Detalhes em [`docs/frontend.md`](docs/frontend.md).
 
-### E o terceiro projeto, que fica fora daqui
+### `web/` — a página de apresentação
+
+Uma página HTML estática, de arquivo único, que apresenta o projeto: o que o
+VIzo faz em três passos (captura, análise, recomendação), a nota de que é um
+trabalho de conclusão de curso, e os links para os dois repositórios e para as
+redes do autor.
+
+Ela não tem backend: é HTML, CSS embutido e um `<script>` pequeno, sem
+formulário e sem chamada de API. Para publicá-la, basta servir a pasta `web/`
+em qualquer servidor de arquivos estáticos — ou abrir o arquivo direto no
+navegador.
+
+> **O botão de download aponta para `vizo.apk`, que não está versionado.** O
+> link é relativo (`href="vizo.apk"`), então ele só funciona se o APK gerado
+> for colocado dentro de `web/` antes de publicar. Como gerá-lo está em
+> [`docs/build-e-apk.md`](docs/build-e-apk.md#publicando-o-apk-na-página-de-apresentação).
+
+### E o quarto projeto, que fica fora daqui
 
 O **repositório de análise facial** é onde os classificadores são treinados e
 medidos. Ele não é necessário para rodar o VIzo — os artefatos prontos já
