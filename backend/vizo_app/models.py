@@ -106,15 +106,34 @@ class Recommendation(models.Model):
     recomendador é um único formato de rosto e um ranking, sem número algum.
     """
 
-    #: Os 4 formatos de **rosto** que o modelo do `vizo_rosto` prevê.
-    #: Espelha `vizo_rosto.visagismo.FORMATOS_ROSTO`; declarado aqui, e não
-    #: importado, porque o model não deve depender da presença do pacote de
-    #: análise para que a migração e o admin funcionem.
+    #: Os formatos de **rosto** que esta coluna pode conter. São **6**, e não
+    #: os 5 que o modelo atual prevê, porque a coluna guarda dado de **dois
+    #: modelos diferentes**.
+    #:
+    #: Os 5 primeiros são os do artefato em uso (o da rotulagem manual):
+    #: `coracao`, `losango`, `oval`, `quadrado`, `redondo`. Declarados aqui, e
+    #: não importados de `vizo_rosto`, porque o model não deve depender da
+    #: presença do pacote de análise para que a migração e o admin funcionem —
+    #: e por isso esta lista precisa ser mantida à mão quando o artefato troca.
+    #:
+    #: `diamante` é **histórico** e o modelo atual não o produz. Ele ficou de
+    #: linhas gravadas pelo artefato anterior, cujo vocabulário tinha
+    #: `diamante` onde hoje há `losango` — mesmo formato, outro nome. Há linha
+    #: no banco com esse valor, então tirá-lo daqui faria o model declarar um
+    #: vocabulário que o próprio dado dele viola, e a linha apareceria crua no
+    #: admin. Entra como legado, não como opção: nada novo deve ser gravado
+    #: com ele.
+    #:
+    #: Isto é rótulo e documentação, não restrição: `choices` não vira
+    #: constraint no banco, e `Recommendation.objects.create()` não roda
+    #: `full_clean()`. Um valor fora desta lista seria gravado sem erro.
     FACE_SHAPE_CHOICES = [
-        ("diamante", "Diamante"),
+        ("coracao", "Coração"),
+        ("losango", "Losango"),
         ("oval", "Oval"),
         ("quadrado", "Quadrado"),
         ("redondo", "Redondo"),
+        ("diamante", "Diamante (legado)"),
     ]
 
     recommendation_uuid = models.UUIDField(default=uuid.uuid4, editable=False, unique=True)
