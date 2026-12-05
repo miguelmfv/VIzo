@@ -45,6 +45,11 @@ class _RepoDeHistorico implements MeasurementRepository {
   @override
   Future<void> createMeasurement(CapturePayload payload) async =>
       throw UnimplementedError();
+
+  // Stub so para a interface compilar: a exclusao nao e exercitada por este
+  // arquivo de teste. Falha alto se alguem passar a usa-la sem rever isto.
+  @override
+  Future<void> deleteMeasurement(int id) async => throw UnimplementedError();
 }
 
 Map<String, dynamic> _jsonDeResumo({

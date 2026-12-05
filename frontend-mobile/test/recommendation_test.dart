@@ -68,6 +68,11 @@ class _RepoDeTeste implements MeasurementRepository {
 
   @override
   Future<void> createMeasurement(CapturePayload payload) async {}
+
+  // Stub so para a interface compilar: a exclusao nao e exercitada por este
+  // arquivo de teste. Falha alto se alguem passar a usa-la sem rever isto.
+  @override
+  Future<void> deleteMeasurement(int id) async => throw UnimplementedError();
 }
 
 Map<String, dynamic> _json({
@@ -349,8 +354,11 @@ void main() {
     testWidgets('o rosto e o fechar continuam na tela', (tester) async {
       await _abrirSheet(tester, Recommendation.fromJson(_json()));
 
-      expect(find.text('Sua recomendação'), findsOneWidget);
-      expect(find.text('Formato do rosto'), findsOneWidget);
+      // Pela constante, e nao pelo literal: foi um literal chumbado aqui que
+      // deixou este teste vermelho sem ninguem notar quando o titulo mudou em
+      // 4ee728d, de 'Sua recomendacao' para o texto de hoje.
+      expect(find.text(kRecomendacaoTituloSheet), findsOneWidget);
+      expect(find.text(kRecomendacaoRotuloRosto), findsOneWidget);
       expect(find.text('Quadrado'), findsOneWidget);
       expect(find.text('Fechar'), findsOneWidget);
     });
@@ -413,11 +421,24 @@ void main() {
       // Ordem provada por posicao na tela, nao por ordem de declaracao.
       final yAutor = tester.getTopLeft(bloco).dy;
       expect(yAutor, greaterThan(tester.getTopLeft(find.text('Gatinho')).dy));
-      expect(yAutor, lessThan(tester.getTopLeft(find.text('aviso')).dy));
+      // A ancora de baixo e o ROTULO da caixa de aviso. Era o texto 'aviso'
+      // do fixture, que saiu da tela em 4ee728d junto com o advisory do
+      // servidor; o rotulo continua la e e o que delimita o bloco.
+      expect(yAutor,
+          lessThan(tester.getTopLeft(find.text(kRecomendacaoRotuloAdvisory)).dy));
     });
 
-    testWidgets('o advisory continua visivel e como veio (D-72)',
+    testWidgets('a caixa de aviso traz o texto fixo do app, nao o do servidor',
         (tester) async {
+      // Mudanca de comportamento em 4ee728d: o bloco que renderizava
+      // `recomendacao.advisory` foi comentado em recommendation_sheet.dart e a
+      // caixa passou a mostrar um texto fixo, escrito pelo autor. O campo do
+      // servidor continua chegando na resposta e sendo guardado no modelo --
+      // so nao vai mais para a tela.
+      //
+      // Este teste existe para que a volta do advisory do servidor seja uma
+      // decisao, e nao um efeito colateral: se alguem descomentar aquele
+      // bloco, a ultima asercao quebra.
       await _abrirSheet(
         tester,
         Recommendation.fromJson(
@@ -425,8 +446,10 @@ void main() {
         ),
       );
 
-      expect(find.text('Sobre esta recomendação'), findsOneWidget);
-      expect(find.text('Aviso do servidor, sem reescrita.'), findsOneWidget);
+      expect(find.text(kRecomendacaoRotuloAdvisory), findsOneWidget);
+      expect(find.textContaining('dois algoritmos de classificação'),
+          findsOneWidget);
+      expect(find.textContaining('Aviso do servidor'), findsNothing);
     });
   });
 }
