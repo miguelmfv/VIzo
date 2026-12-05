@@ -427,6 +427,42 @@ class ModeloFormatoArmacao:
         return PrevisaoArmacao(ranking=ranking, conjunto_entrada=self.conjunto_entrada)
 
 
+def _impoe_execucao_serial(estimador: Any) -> None:
+    """Zera o paralelismo do estimador recem-carregado, para a previsao ser
+    reproduzivel bit a bit.
+
+    `n_jobs` viaja GRAVADO dentro do pickle, e o artefato servido hoje foi
+    treinado com `n_jobs=-1`. Com ele, a `RandomForest` soma a contribuicao das
+    300 arvores em paralelo e a ordem da soma varia entre chamadas: a mesma
+    medicao devolve probabilidades diferentes nos ultimos bits --
+    0,8195888050671375 em uma chamada e 0,8195888050671373 na seguinte.
+
+    A diferenca e de ordem 1e-16 e nao muda o ranking em nenhum caso observado,
+    mas o pacote afirma que a recomendacao e deterministica, e o backend serve
+    este mesmo artefato: sem isto, duas consultas da mesma medicao podem
+    responder numeros diferentes. Custo de desligar: desprezivel, porque a
+    previsao e de UMA linha, e nao de um lote.
+
+    Nao retreina nem regrava nada -- muda so o atributo do objeto em memoria,
+    depois da carga. O artefato em disco continua sendo o que a monografia cita.
+
+    Cobre pipeline tambem: o estimador final pode estar atras de um
+    `Pipeline`, e e nele que `n_jobs` mora.
+
+    `vizo_rosto.modelo.carregar` nao chama esta funcao porque o artefato de
+    formato de rosto tem `n_jobs=None` gravado, isto e, ja e serial. Se algum
+    dia ele for retreinado com paralelismo, a mesma chamada passa a ser
+    necessaria la.
+    """
+    alvos = [estimador]
+    passos = getattr(estimador, "steps", None)
+    if passos:
+        alvos.append(passos[-1][1])
+    for alvo in alvos:
+        if hasattr(alvo, "n_jobs"):
+            alvo.n_jobs = 1
+
+
 def carregar_armacao(
     caminho: str | Path,
     classes_esperadas: Sequence[str] | None = CLASSES_ESPERADAS_ARMACAO,
@@ -485,6 +521,8 @@ def carregar_armacao(
             "nao tem predict_proba. Sem probabilidade nao existe ranking: a recomendacao "
             "e justamente a ordem das classes."
         )
+
+    _impoe_execucao_serial(estimador)
 
     conjunto = str(pacote["conjunto_entrada"])
     if conjunto not in CONJUNTOS_ENTRADA:
