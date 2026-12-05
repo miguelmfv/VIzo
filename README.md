@@ -231,5 +231,4 @@ Ditos aqui porque descobri-los lendo o código custa mais caro que lê-los:
   forem preenchidas, o sistema funciona sem recomendar. Preencher apenas uma
   das duas é erro de configuração, e o backend se recusa a subir — de propósito.
 - **Qualidade da recomendação.** O trabalho mediu, e os números estão na
-  monografia. Não os repito aqui porque um README que cita acurácia envelhece
-  junto com a próxima rodada de treino.
+  monografia.
