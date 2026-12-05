@@ -63,6 +63,19 @@ abstract class MeasurementRepository {
   /// só lança em status de erro, os dois caem naturalmente no mesmo caminho,
   /// sem precisar comparar código de status.
   Future<void> createMeasurement(CapturePayload payload);
+
+  /// Apaga a medicao no servidor. O backend cascateia para a Recommendation
+  /// e para as Frames vinculadas.
+  ///
+  /// `id` e a PK INTEIRA, nao o `client_capture_id`: a rota de detalhe do
+  /// `MeasurementViewSet` nao tem `lookup_field`, entao e por PK. O id vem do
+  /// `MeasurementSerializer`, isto e, do DETALHE -- o
+  /// `MeasurementListSerializer` da home NAO expoe id.
+  ///
+  /// Lanca `ApiException` em qualquer falha, 404 inclusive. O repositorio nao
+  /// decide o que 404 significa para quem usa o app; quem decide e o
+  /// ViewModel, como ja acontece com o 500 de `getRecommendation`.
+  Future<void> deleteMeasurement(int id);
 }
 
 /// Implementação real, usando o `ApiClient` já configurado (Dio + baseUrl
@@ -141,6 +154,14 @@ class ApiMeasurementRepository implements MeasurementRepository {
       ApiEndpoints.enviarMeasurement,
       body: payload.toJson(),
     );
+  }
+
+  @override
+  Future<void> deleteMeasurement(int id) async {
+    // `/api/v1/measurement/<id>/`. A barra final e obrigatoria: o Django
+    // responde 301 para a rota sem ela, e redirecionamento em DELETE nao e
+    // confiavel entre clientes.
+    await apiClient.delete('${ApiEndpoints.deletarMeasurements}$id/');
   }
 
   /// Normaliza a resposta do backend: pode vir como lista direta (`[...]`)
@@ -324,7 +345,35 @@ String? _formatoDaPrimeiraPosicao(dynamic frameRanking) {
 /// de não existir recomendação — e não mostrar erro nem quebrar a medição.
 const String _kUuidQueFalha = '0d000000-0000-4000-8000-00000000000d';
 
+/// PK INTEIRA de cada fixture.
+///
+/// Existe porque a rota de exclusao e por PK (`DELETE /measurement/<id>/`) e o
+/// mock precisava de um id ESTAVEL por medicao para apagar a certa. Antes
+/// `_buildFake` devolvia `id: 2` para qualquer `client_capture_id`, o que
+/// bastava para desenhar a tela e nao basta para apagar.
+///
+/// Os numeros sao arbitrarios e locais; nao correspondem ao banco real.
+const Map<String, int> _kIdDaFixture = {
+  '94fa4826-52fa-47be-965c-9a7baba63827': 101,
+  'c1b2a3d4-52fa-47be-965c-9a7baba63827': 102,
+  '0a000000-0000-4000-8000-00000000000a': 103,
+  '0b000000-0000-4000-8000-00000000000b': 104,
+  '0c000000-0000-4000-8000-00000000000c': 105,
+  _kUuidQueFalha: 106,
+};
+
 class MockMeasurementRepository implements MeasurementRepository {
+  /// Ids das medicoes apagadas nesta execucao. Some quando o app fecha -- e
+  /// mock, nao banco, igual ao `_sent`.
+  final Set<int> _apagadas = {};
+
+  /// Id das capturas enviadas durante a execucao. As fixtures tem o seu em
+  /// [_kIdDaFixture]; estas nascem agora e precisam de um id novo.
+  final Map<String, int> _idDoEnviado = {};
+  int _proximoId = 200;
+
+  int? _idDe(String clientCaptureId) =>
+      _kIdDaFixture[clientCaptureId] ?? _idDoEnviado[clientCaptureId];
   /// Capturas "enviadas" nesta execução, para que o envio tenha efeito
   /// visível no histórico e o fluxo completo possa ser demonstrado sem
   /// backend. Some quando o app fecha — é mock, não banco.
@@ -333,7 +382,7 @@ class MockMeasurementRepository implements MeasurementRepository {
   Measurement _buildFake(String clientCaptureId) {
     final now = DateTime.now();
     return Measurement(
-      id: 2,
+      id: _idDe(clientCaptureId) ?? 0,
       clientCaptureId: clientCaptureId,
       sessionId: '23774ead-b1cf-410f-8c38-1098bda7c44b',
       schemaVersion: 2,
@@ -511,7 +560,7 @@ class MockMeasurementRepository implements MeasurementRepository {
     await Future.delayed(const Duration(milliseconds: 400));
 
     final now = DateTime.now();
-    return [
+    final todas = <MeasurementSummary>[
       ..._sent.reversed,
       _resumoDaFixture(
         clientCaptureId: '94fa4826-52fa-47be-965c-9a7baba63827',
@@ -551,12 +600,52 @@ class MockMeasurementRepository implements MeasurementRepository {
         capturedAt: now.subtract(const Duration(days: 5)),
       ),
     ];
+
+    // O que foi apagado nesta execucao nao volta na listagem, para que a tela
+    // se comporte como com o backend real: voltar do detalhe e nao achar mais
+    // o card.
+    return todas
+        .where((m) => !_apagadas.contains(_idDe(m.clientCaptureId)))
+        .toList();
   }
 
   @override
   Future<Measurement> getMeasurementDetail(String clientCaptureId) async {
     await Future.delayed(const Duration(milliseconds: 400));
+
+    final id = _idDe(clientCaptureId);
+    if (id != null && _apagadas.contains(id)) {
+      throw const ApiException(
+        ApiFailure.unknown,
+        statusCode: 404,
+        details: 'Fixture: medição apagada nesta execução.',
+      );
+    }
+
     return _buildFake(clientCaptureId);
+  }
+
+  @override
+  Future<void> deleteMeasurement(int id) async {
+    await Future.delayed(const Duration(milliseconds: 350));
+
+    final conhecida = _kIdDaFixture.containsValue(id) ||
+        _idDoEnviado.containsValue(id);
+
+    // Id que o mock nao conhece, ou ja apagado, responde 404 -- o mesmo que o
+    // servidor faz, porque `get_queryset` filtra por titular e um id fora
+    // dele simplesmente nao existe. Quem traduz 404 em "sumiu, entao deu
+    // certo" e o ViewModel, nao este repositorio.
+    if (!conhecida || _apagadas.contains(id)) {
+      throw const ApiException(
+        ApiFailure.unknown,
+        statusCode: 404,
+        details: 'Fixture: medição inexistente para este titular.',
+      );
+    }
+
+    _apagadas.add(id);
+    _sent.removeWhere((m) => _idDoEnviado[m.clientCaptureId] == id);
   }
 
   @override
@@ -595,6 +684,7 @@ class MockMeasurementRepository implements MeasurementRepository {
     // Sem `faceShape`/`topFrameFormat`: o recomendador não roda no mock, então
     // a captura recém-enviada aparece no histórico com o placeholder, que é o
     // que o backend real também devolveria antes de a recomendação existir.
+    _idDoEnviado[payload.clientCaptureId] = _proximoId++;
     _sent.add(
       MeasurementSummary(
         clientCaptureId: payload.clientCaptureId,

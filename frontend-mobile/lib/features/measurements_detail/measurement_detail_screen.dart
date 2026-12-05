@@ -8,6 +8,7 @@ import '../../shared/constants/formato_rotulos.dart';
 import '../../shared/themes/app_theme.dart';
 import '../../shared/widgets/app_navigation_bar.dart';
 import 'measurement_detail_view_model.dart';
+import 'widgets/delete_measurement_dialog.dart';
 import 'widgets/face_landmarks_sketch.dart';
 import 'widgets/recommendation_sheet.dart';
 
@@ -46,40 +47,143 @@ class _MeasurementDetailScreenState extends State<MeasurementDetailScreen> {
     super.dispose();
   }
 
-  void _backToRoot() => Navigator.of(context).popUntil((r) => r.isFirst);
+  /// Volta para a `MainScaffold`.
+  ///
+  /// Inerte enquanto a exclusão está no ar, e esta guarda NÃO é redundante
+  /// com o `PopScope` lá embaixo: `popUntil` chama `Navigator.pop`, que é a
+  /// saída INCONDICIONAL e não consulta o `PopScope` — só `maybePop` e o
+  /// botão voltar do sistema consultam. Sem isto aqui, a barra inferior
+  /// continuaria sendo um caminho para desmontar a tela com o DELETE no ar.
+  void _backToRoot() {
+    if (_viewModel.excluindo) return;
+    Navigator.of(context).popUntil((r) => r.isFirst);
+  }
+
+  /// Pergunta, apaga e sai — nesta ordem, e só avança enquanto cada passo
+  /// confirma o anterior.
+  ///
+  /// Toda a rede passa pelo ViewModel: esta tela não conhece repositório nem
+  /// `ApiClient`. `excluirMedicao()` nunca relança, então aqui não há
+  /// `try/catch` — o erro chega como `false` + `erroExclusao`.
+  Future<void> _confirmarEExcluir() async {
+    final confirmou = await confirmarExclusaoDeMedicao(context);
+    if (!confirmou || !mounted) return;
+
+    final apagou = await _viewModel.excluirMedicao();
+    if (!mounted) return;
+
+    if (!apagou) {
+      // Falha NÃO sai da tela: a medição continua lá e o usuário pode tentar
+      // de novo. O ViewModel limpa `erroExclusao` no início de cada
+      // tentativa, então esta mensagem é sempre a da tentativa atual.
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          backgroundColor: AppColors.card,
+          behavior: SnackBarBehavior.floating,
+          content: Text(
+            _viewModel.erroExclusao ?? 'Não foi possível apagar a medição.',
+            style: const TextStyle(
+              color: AppColors.textPrimary,
+              fontFamily: 'DMSans',
+            ),
+          ),
+        ),
+      );
+      return;
+    }
+
+    // `Navigator.pop` é a saída incondicional — não passa pelo `PopScope`
+    // abaixo, que só vale para `maybePop` e para o voltar do sistema. Então
+    // sai daqui mesmo, sem depender de o frame com `excluindo == false` já
+    // ter sido construído.
+    //
+    // `true` = "apagou, recarregue o histórico". Quem empurrou esta tela é
+    // `HomeScreen._openDetail`, que hoje NÃO espera este resultado — está no
+    // relatório desta tarefa. Devolver mesmo assim é a metade do contrato que
+    // cabe neste arquivo, e deixa a outra metade a uma linha de distância.
+    Navigator.of(context).pop(true);
+  }
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      backgroundColor: AppColors.background,
-      body: SafeArea(
-        child: Column(
-          children: [
-            _Header(onBack: () => Navigator.of(context).maybePop()),
-            Expanded(
-              child: ListenableBuilder(
-                listenable: _viewModel,
-                builder: (context, _) => _Body(viewModel: _viewModel),
+    return ListenableBuilder(
+      listenable: _viewModel,
+      builder: (context, _) {
+        final excluindo = _viewModel.excluindo;
+
+        return PopScope(
+          // Trava o BOTÃO VOLTAR DO APARELHO (e o gesto de voltar) enquanto o
+          // DELETE está no ar. Só isso: `PopScope` é consultado por
+          // `maybePop`, não por `Navigator.pop`/`popUntil` — as outras duas
+          // saídas desta tela são travadas uma a uma (`onBack` nulo no header
+          // e a guarda dentro de `_backToRoot`).
+          //
+          // Não é zelo cosmético: sair agora desmonta a tela, o `dispose()`
+          // descarta o ViewModel, e o `notifyListeners()` que ele faz ao sair
+          // de `excluindo` cairia num ChangeNotifier já descartado.
+          canPop: !excluindo,
+          child: Scaffold(
+            backgroundColor: AppColors.background,
+            body: SafeArea(
+              child: Column(
+                children: [
+                  _Header(
+                    // Voltar também sai do ar durante a exclusão, pelo mesmo
+                    // motivo do PopScope.
+                    onBack: excluindo
+                        ? null
+                        : () => Navigator.of(context).maybePop(),
+                    excluindo: excluindo,
+                    // Desabilitada enquanto a medição não carregou: o DELETE
+                    // precisa da PK inteira, que só existe dentro da medição
+                    // (`Measurement.id`), e nos estados `loading` e `error`
+                    // ela não existe. O ViewModel também devolve `false` com
+                    // mensagem nesse caso — isto aqui é a trava de cima, para
+                    // o usuário não chegar a tocar num botão que não pode
+                    // funcionar.
+                    onDelete: _viewModel.measurement == null
+                        ? null
+                        : _confirmarEExcluir,
+                  ),
+                  Expanded(child: _Body(viewModel: _viewModel)),
+                ],
               ),
             ),
-          ],
-        ),
-      ),
-      bottomNavigationBar: AppNavigationBar(
-        currentIndex: 0,
-        onTap: (_) => _backToRoot(),
-        // A câmera é aberta pela MainScaffold, que é quem recarrega o
-        // histórico depois do envio. Daqui, voltamos para ela.
-        onCapture: _backToRoot,
-      ),
+            bottomNavigationBar: AppNavigationBar(
+              currentIndex: 0,
+              onTap: (_) => _backToRoot(),
+              // A câmera é aberta pela MainScaffold, que é quem recarrega o
+              // histórico depois do envio. Daqui, voltamos para ela.
+              onCapture: _backToRoot,
+            ),
+          ),
+        );
+      },
     );
   }
 }
 
 class _Header extends StatelessWidget {
-  final VoidCallback onBack;
+  /// `null` desabilita o voltar — usado enquanto a exclusão está no ar.
+  final VoidCallback? onBack;
 
-  const _Header({required this.onBack});
+  /// Ação da lixeira. `null` desabilita o botão (cinza, sem toque), que é o
+  /// estado enquanto a medição ainda não carregou.
+  final VoidCallback? onDelete;
+
+  /// DELETE no ar: a lixeira vira progresso e deixa de aceitar toque.
+  ///
+  /// É a única trava contra o toque duplo, de propósito: o ViewModel não tem
+  /// trava de reentrância porque o servidor responde 404 para medição já
+  /// apagada e o ViewModel trata 404 como sucesso. Então um segundo DELETE
+  /// não causaria erro — mas também não deve ser possível pedir.
+  final bool excluindo;
+
+  const _Header({
+    required this.onBack,
+    required this.onDelete,
+    required this.excluindo,
+  });
 
   @override
   Widget build(BuildContext context) {
@@ -92,12 +196,48 @@ class _Header extends StatelessWidget {
       child: Row(
         children: [
           IconButton(
-            icon: const Icon(Icons.arrow_back_ios_new_rounded,
-                color: AppColors.textPrimary, size: 20),
+            icon: const Icon(Icons.arrow_back_ios_new_rounded, size: 20),
+            color: AppColors.textPrimary,
+            disabledColor: AppColors.textMuted,
             onPressed: onBack,
           ),
           const SizedBox(width: 4),
           Text('Vizo', style: Theme.of(context).appBarTheme.titleTextStyle),
+
+          // A lixeira fica na ponta OPOSTA ao voltar, como o autor pediu.
+          const Spacer(),
+
+          if (excluindo)
+            // 48x48 é exatamente a caixa de um IconButton
+            // (kMinInteractiveDimension): trocar o ícone pelo progresso não
+            // pode mexer na largura do header, senão o título dá um pulo no
+            // meio da operação.
+            const SizedBox(
+              width: 48,
+              height: 48,
+              child: Center(
+                child: SizedBox(
+                  width: 20,
+                  height: 20,
+                  child: CircularProgressIndicator(
+                    strokeWidth: 2,
+                    color: AppColors.error,
+                  ),
+                ),
+              ),
+            )
+          else
+            IconButton(
+              icon: const Icon(Icons.delete_outline_rounded, size: 22),
+              // A cor vai no IconButton, e não no Icon: só assim o
+              // `disabledColor` vale quando `onPressed` é nulo. Com a cor
+              // presa no Icon, o botão desabilitado continuaria vermelho e
+              // pareceria clicável.
+              color: AppColors.error,
+              disabledColor: AppColors.textMuted,
+              onPressed: onDelete,
+              tooltip: 'Apagar medição',
+            ),
         ],
       ),
     );

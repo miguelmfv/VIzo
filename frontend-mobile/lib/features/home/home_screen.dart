@@ -20,8 +20,16 @@ class HomeScreen extends StatelessWidget {
 
   const HomeScreen({super.key, required this.viewModel});
 
-  void _openDetail(BuildContext context, String clientCaptureId) {
-    Navigator.of(context).push(
+  /// Abre o detalhe e ESPERA o resultado: a tela de detalhe devolve `true`
+  /// por `pop` quando a medicao foi apagada, e so com o `await` esse `true`
+  /// chega aqui. Sem ele o card continuava na tela depois da exclusao,
+  /// apontando para uma medicao que o servidor ja nao tem -- e toca-lo abria
+  /// um detalhe que responde 404.
+  ///
+  /// O `<bool>` tambem e necessario: `push` sem tipo devolve `Future<dynamic>`
+  /// e o `pop(true)` do outro lado nao tem como ser lido.
+  Future<void> _openDetail(BuildContext context, String clientCaptureId) async {
+    final apagou = await Navigator.of(context).push<bool>(
       MaterialPageRoute(
         builder: (_) => MeasurementDetailScreen(
           clientCaptureId: clientCaptureId,
@@ -29,6 +37,11 @@ class HomeScreen extends StatelessWidget {
         ),
       ),
     );
+
+    // `pop` sem valor (botao de voltar) devolve null, nao false: so recarrega
+    // quando o detalhe AFIRMA que apagou. Nenhum uso de `context` depois do
+    // await -- quem recarrega e o ViewModel, que nao depende da arvore.
+    if (apagou == true) await viewModel.load();
   }
 
   @override

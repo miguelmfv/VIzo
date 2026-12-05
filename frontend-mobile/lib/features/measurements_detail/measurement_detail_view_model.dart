@@ -107,6 +107,70 @@ class MeasurementDetailViewModel extends ChangeNotifier {
     }
   }
 
+  bool _excluindo = false;
+
+  /// `true` enquanto o DELETE esta no ar. A tela desabilita o botao por aqui.
+  bool get excluindo => _excluindo;
+
+  String? _erroExclusao;
+
+  /// Mensagem de falha da exclusao, em portugues, ou `null`. Limpa a cada
+  /// tentativa nova: sem isso, um erro velho reaparece depois de um segundo
+  /// toque que deu certo.
+  String? get erroExclusao => _erroExclusao;
+
+  /// Apaga a medicao no servidor. `true` = apagou, `false` = falhou.
+  ///
+  /// NUNCA relanca: a tela decide o que fazer pelo booleano e por
+  /// [erroExclusao].
+  ///
+  /// 404 CONTA COMO SUCESSO, e e a unica traducao de codigo HTTP que este
+  /// metodo faz. O servidor devolve 404 tanto para medicao ja apagada quanto
+  /// para id de outro titular (o `get_queryset` filtra por `user`), e nos dois
+  /// casos a frase verdadeira para quem usa o app e a mesma: a medicao nao
+  /// esta mais la. Mostrar erro mandaria a pessoa tentar de novo para apagar
+  /// algo que ja nao existe. A decisao fica AQUI, e nao no repositorio, pelo
+  /// mesmo motivo do 500 de `getRecommendation`: o repositorio relata a
+  /// verdade do servidor, o ViewModel decide o que ela significa na tela.
+  ///
+  /// Efeito colateral util: como 404 e sucesso, dois toques no botao nao
+  /// produzem erro -- o segundo DELETE acha a medicao ja apagada e volta
+  /// `true`. Por isso nao ha trava de reentrancia aqui.
+  Future<bool> excluirMedicao() async {
+    final medicao = measurement;
+
+    // Sem medicao carregada nao existe PK para enviar: `id` so chega no
+    // `MeasurementSerializer`, isto e, depois de `load()` dar certo. A tela
+    // ja desabilita a lixeira neste estado; isto aqui e a rede de seguranca.
+    // Nao e so evitar o estouro do `!`: o `catch` generico la embaixo ja
+    // devolveria `false`, porem com a mensagem errada ("nao foi possivel
+    // excluir"), que manda a pessoa tentar de novo sem dizer o motivo.
+    if (medicao == null) {
+      _erroExclusao = 'A medição ainda não foi carregada. Tente novamente.';
+      notifyListeners();
+      return false;
+    }
+
+    _excluindo = true;
+    _erroExclusao = null;
+    notifyListeners();
+
+    try {
+      await _repository.deleteMeasurement(medicao.id);
+      return true;
+    } on ApiException catch (e) {
+      if (e.statusCode == 404) return true;
+      _erroExclusao = e.failure.userMessage;
+      return false;
+    } catch (_) {
+      _erroExclusao = 'Não foi possível excluir a medição.';
+      return false;
+    } finally {
+      _excluindo = false;
+      notifyListeners();
+    }
+  }
+
   void toggleExpanded() {
     isExpanded = !isExpanded;
     notifyListeners();

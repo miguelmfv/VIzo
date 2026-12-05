@@ -96,6 +96,27 @@ class ApiClient {
     }
   }
 
+  /// DELETE de um recurso. Nao devolve corpo: o backend responde **204 No
+  /// Content** no sucesso, e o Dio so lanca em status de erro -- entao
+  /// completar sem excecao JA E o sucesso, sem comparar codigo.
+  ///
+  /// Usa o MESMO Dio de `get` e `post`, portanto o mesmo interceptor que poe
+  /// o `Authorization` e o mesmo `_map`. Um Dio cru aqui sairia sem
+  /// credencial e levaria 401.
+  ///
+  /// 404 NAO e tratado aqui: ele sobe como `ApiException` e quem decide o que
+  /// significa e a camada de cima. Ver `MeasurementDetailViewModel`.
+  Future<void> delete(
+      String path, {
+        Map<String, dynamic>? queryParameters,
+      }) async {
+    try {
+      await _dio.delete<void>(path, queryParameters: queryParameters);
+    } on DioException catch (e) {
+      throw _map(e);
+    }
+  }
+
   ApiException _map(DioException e) {
     switch (e.type) {
       case DioExceptionType.connectionTimeout:
